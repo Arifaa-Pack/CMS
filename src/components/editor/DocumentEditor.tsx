@@ -13,7 +13,7 @@ import { Fields, type JsonSchema, type Lang, prune } from "@/components/editor/S
 
 const LANGUAGES = [
   { id: "en", label: "English", icon: Languages },
-  { id: "ar", label: "العربية · Arabic" },
+  { id: "ar", label: "العربية" },
 ] as const;
 const formatWhen = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString("en-AE", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
 const statusOf = (doc: DocumentOut) => (doc.draft && doc.published ? "changed" : doc.published ? "published" : "draft");
@@ -92,21 +92,31 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
       if (!doc?.published) router.push(`/content/${collection}`);
     });
 
+  // Preview and the publish note: in the sticky bar on a computer; on a phone in a row of their own that scrolls away.
+  const extras = (
+    <>
+      <Button variant="secondary" disabled={isBusy} onClick={() => void preview()}>
+        <Eye className="size-4" /> Preview
+      </Button>
+      <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Note (optional)" aria-label="Publish note" maxLength={500} className="glass h-10 w-44 min-w-0 flex-1 rounded-full px-4 text-sm shadow-sm outline-none placeholder:text-neutral-400 focus:bg-white md:flex-none" />
+    </>
+  );
+
   return (
     <>
-      <div className="animate-enter sticky top-0 z-20 -mx-1 mb-4 flex flex-wrap items-center gap-2 px-1 py-2.5 md:-mx-4 md:px-4">
+      <div className="mb-2 flex items-center gap-2 md:hidden">{extras}</div>
+      {/* Solid backdrop so the form never shows through while it scrolls underneath. */}
+      <div className="animate-enter sticky top-0 z-20 -mx-1 mb-4 flex flex-wrap items-center gap-2 bg-background/85 px-1 py-2.5 backdrop-blur-xl md:-mx-4 md:px-4">
         <SegmentedControl options={LANGUAGES} value={lang} onChange={setLang} label="Language" />
         <span className="flex-1" />
-        {isChanged && <span className="text-xs font-medium text-neutral-500">Unsaved changes</span>}
-        <Button variant="secondary" disabled={!isChanged || isBusy} onClick={() => void busy(save)}>
-          Save draft
+        {isChanged && <span className="hidden text-xs font-medium text-neutral-500 md:inline">Unsaved changes</span>}
+        <Button variant="secondary" className="max-md:px-4" disabled={!isChanged || isBusy} onClick={() => void busy(save)}>
+          {/* The button's gap already spaces the two words. */}
+          Save<span className="-ml-1 max-md:hidden">draft</span>
         </Button>
-        <Button variant="secondary" disabled={isBusy} onClick={() => void preview()}>
-          <Eye className="size-4" /> Preview
-        </Button>
-        <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Note (optional)" aria-label="Publish note" maxLength={500} className="glass h-10 w-44 rounded-full px-4 text-sm shadow-sm outline-none placeholder:text-neutral-400 focus:bg-white" />
-        <Button disabled={isBusy || missing.length > 0 || (!isChanged && !doc?.draft)} onClick={() => void publish()}>
-          <Send className="size-4" /> Publish
+        <div className="hidden items-center gap-2 md:flex">{extras}</div>
+        <Button className="max-md:px-4" disabled={isBusy || missing.length > 0 || (!isChanged && !doc?.draft)} onClick={() => void publish()}>
+          <Send className="size-4 max-md:hidden" /> Publish
         </Button>
       </div>
       {missing.length > 0 && <p className="mb-3 px-1 text-sm font-medium">Fill in before publishing (English): {missing.join(", ")}</p>}

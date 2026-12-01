@@ -2,7 +2,7 @@
 
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { type CollectionInfo, useCollections, useDocuments } from "@/lib/api/cms";
+import { type CollectionInfo, collectionHref, useCollections, useDocuments } from "@/lib/api/cms";
 import { useSession } from "@/store/session";
 import { ErrorState, LoadingState, PageHeader, enterDelay } from "@/components/ui";
 
@@ -11,7 +11,7 @@ function CollectionCard({ collection, index }: { collection: CollectionInfo; ind
   const { data: documents } = useDocuments(collection.name);
   const waiting = documents?.filter((document) => document.status !== "published").length ?? 0;
   return (
-    <Link href={`/content/${collection.name}`} className="group animate-enter lift panel flex items-center justify-between gap-3 p-5" style={enterDelay(index)}>
+    <Link href={collectionHref(collection)} className="group animate-enter lift panel flex items-center justify-between gap-3 p-5" style={enterDelay(index)}>
       <span className="min-w-0">
         <span className="block truncate text-base font-medium tracking-tight">{collection.title}</span>
         <span className="mt-1 block text-xs text-neutral-500">

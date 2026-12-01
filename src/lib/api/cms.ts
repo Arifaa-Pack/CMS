@@ -17,6 +17,9 @@ export type MediaItem = Schemas["MediaOut"];
 /** Content per language: {"en": {...}, "ar": {...}}. English is complete; Arabic holds what is translated. */
 export type LocalizedData = { en?: Record<string, unknown>; ar?: Record<string, unknown> };
 
+/** Where a content type opens: a one-document type (site settings) goes straight to its editor, skipping the list. */
+export const collectionHref = (collection: CollectionInfo) => (collection.single ? `/content/${collection.name}/${collection.name}` : `/content/${collection.name}`);
+
 const COLLECTIONS = "cms:collections";
 const docsKey = (collection: string) => `cms:docs:${collection}`;
 const docKey = (collection: string, key: string) => `cms:doc:${collection}:${key}`;

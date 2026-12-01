@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSyncExternalStore } from "react";
 import { ROLE_LABEL } from "@/config/roles";
-import { useCollections } from "@/lib/api/cms";
+import { collectionHref, useCollections } from "@/lib/api/cms";
 import { isDemoMode, subscribeDemoMode } from "@/lib/demo/demo-api";
 import { useSession } from "@/store/session";
 import { initialsOf } from "@/components/ui";
@@ -48,8 +48,8 @@ export function Sidebar() {
         <NavLink href="/" label="Overview" icon={LayoutDashboard} isActive={pathname === "/"} />
         <p className="hidden px-4 pt-4 pb-1 text-[11px] font-semibold tracking-widest text-neutral-400 uppercase md:block">Content</p>
         {collections?.map((collection) => {
-          const href = `/content/${collection.name}`;
-          return <NavLink key={collection.name} href={href} label={collection.title} icon={ICONS[collection.name] ?? FileText} isActive={pathname === href || pathname.startsWith(`${href}/`)} />;
+          const base = `/content/${collection.name}`;
+          return <NavLink key={collection.name} href={collectionHref(collection)} label={collection.title} icon={ICONS[collection.name] ?? FileText} isActive={pathname === base || pathname.startsWith(`${base}/`)} />;
         })}
         <p className="hidden px-4 pt-4 pb-1 text-[11px] font-semibold tracking-widest text-neutral-400 uppercase md:block">Files</p>
         <NavLink href="/media" label="Media library" icon={ImageIcon} isActive={pathname.startsWith("/media")} />

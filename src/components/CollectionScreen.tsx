@@ -51,7 +51,8 @@ export function CollectionScreen({ collection }: { collection: string }) {
   }, [info, documents, collection, router]);
 
   if (error && !documents) return <ErrorState message={error.message} />;
-  if (!documents || !collections) return <LoadingState />;
+  // A one-document type is on its way to the editor: never flash its list.
+  if (!documents || !collections || info?.single) return <LoadingState />;
   if (!info) return <ErrorState message="This content type doesn't exist" />;
 
   return (
