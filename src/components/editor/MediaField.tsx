@@ -79,7 +79,7 @@ export function MediaField({ title, value, onChange }: { title: string; value: R
       <div className="flex flex-wrap items-center gap-3 rounded-3xl border border-dashed border-neutral-300 p-3">
         {chosen && <MediaThumb item={chosen} />}
         <span className="min-w-0 flex-1 truncate text-sm">
-          {chosen ? chosen.filename : value?.asset_id ? `File ${value.asset_id}` : value?.url ? value.url : <span className="text-neutral-400">Nothing chosen</span>}
+          {chosen ? chosen.filename : value?.asset_id ? "File not found" : value?.url ? value.url : <span className="text-neutral-400">Nothing chosen</span>}
         </span>
         <div className="flex flex-wrap gap-1">
           <button type="button" onClick={() => setMode(mode === "PICK" ? "IDLE" : "PICK")} className="press h-8 rounded-full px-3 text-xs font-medium hover:bg-black/5">
