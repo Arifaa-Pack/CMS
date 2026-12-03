@@ -10,12 +10,14 @@ import {
 import { showToast } from "@/components/Toaster";
 import { Button, ErrorState, LoadingState, SegmentedControl, StatusPill } from "@/components/ui";
 import { Fields, type JsonSchema, type Lang, prune } from "@/components/editor/SchemaForm";
+import { formatWhen } from "@/lib/format";
 
 const LANGUAGES = [
   { id: "en", label: "English", icon: Languages },
   { id: "ar", label: "العربية" },
 ] as const;
-const formatWhen = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString("en-AE", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
+/** The name an editor knows a document by (its English title, name or question), else its key. */
+const titleOf = (english: Record<string, unknown> | undefined, fallback: string) => String(english?.title ?? english?.name ?? english?.question ?? english?.company_name ?? fallback);
 const statusOf = (doc: DocumentOut) => (doc.draft && doc.published ? "changed" : doc.published ? "published" : "draft");
 
 /** Every version, newest first; an earlier one can be copied into the draft and published again. */
@@ -59,7 +61,6 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
   const isOrderChanged = !isSingle && sortOrder !== (doc?.sort_order ?? 0);
   const isChanged = JSON.stringify(data) !== baseline || isOrderChanged;
   const english = data.en ?? {};
-  const title = String(english.title ?? english.name ?? english.question ?? english.company_name ?? docKey);
   // A draft may be unfinished, but a required English field (marked *) must be filled before it goes live.
   const isBlank = (value: unknown) => value === undefined || value === null || (typeof value === "string" && value.trim() === "") || (Array.isArray(value) && value.length === 0);
   const missing = (schema.required ?? []).filter((field) => isBlank(english[field])).map((field) => schema.properties?.[field]?.title ?? field);
@@ -106,7 +107,7 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
     <>
       <div className="mb-2 flex items-center gap-2 md:hidden">{extras}</div>
       {/* Solid backdrop so the form never shows through while it scrolls underneath. */}
-      <div className="animate-enter sticky top-0 z-20 -mx-1 mb-4 flex flex-wrap items-center gap-2 bg-background/85 px-1 py-2.5 backdrop-blur-xl md:-mx-4 md:px-4">
+      <div className="animate-enter panel sticky top-2 z-20 mb-5 flex flex-wrap items-center gap-2 rounded-full! p-2">
         <SegmentedControl options={LANGUAGES} value={lang} onChange={setLang} label="Language" />
         <span className="flex-1" />
         {isChanged && <span className="hidden text-xs font-medium text-neutral-500 md:inline">Unsaved changes</span>}
@@ -126,16 +127,16 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
         No prices in content: prices only reach a buyer inside an approved quotation (percentages are fine).
       </p>
       <section className="animate-enter panel p-5 md:p-6">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-medium tracking-tight">{title}</h2>
-          {!isSingle && (
+        {/* The name is the page title above, so the card only holds the list position. */}
+        {!isSingle && (
+          <div className="mb-5 flex justify-end">
             <label className="flex items-center gap-2 text-xs text-neutral-500">
               Order in lists
               <input type="number" min={0} step={1} value={sortOrder} onChange={(event) => setSortOrder(Number(event.target.value) || 0)} className="glass h-9 w-20 rounded-full px-3 text-sm shadow-sm outline-none focus:bg-white" />
             </label>
-          )}
-        </div>
-        <Fields schema={schema} value={data[lang]} english={english} ctx={{ root: schema, lang }} onChange={(next) => setData((current) => ({ ...current, [lang]: next as Record<string, unknown> }))} />
+          </div>
+        )}
+        <Fields schema={schema} value={data[lang]} english={english} ctx={{ root: schema, lang, collection }} onChange={(next) => setData((current) => ({ ...current, [lang]: next as Record<string, unknown> }))} />
       </section>
 
       <div className="mt-4 flex flex-wrap gap-2">
@@ -147,7 +148,7 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
             <Trash2 className="size-4" /> Discard draft
           </Button>
         )}
-        {doc?.published && (
+        {doc?.published && !isSingle && (
           <Button variant="secondary" disabled={isBusy} onClick={() => void busy(() => unpublishDocument(collection, docKey))}>
             <Undo2 className="size-4" /> Take off the website
           </Button>
@@ -183,10 +184,11 @@ export function DocumentEditor({ collection, docKey }: { collection: string; doc
               <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-1" /> {info.title}
             </Link>
           )}
-          <h1 className="text-4xl font-light tracking-tight md:text-5xl">{info.single ? info.title : docKey}</h1>
+          <h1 className="text-4xl font-light tracking-tight break-words md:text-5xl">{info.single ? info.title : titleOf((doc?.draft ?? doc?.published)?.data?.en as Record<string, unknown> | undefined, docKey)}</h1>
+          {!info.single && <p className="mt-1 text-xs text-neutral-400">/content/{collection}/{docKey}</p>}
           <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-neutral-500">
             {isNew ? "New: not saved yet" : doc && <StatusPill status={statusOf(doc)} />}
-            {doc?.published && <span>Live version {doc.published.number} · published {formatWhen(doc.published.published_at)}</span>}
+            {doc?.published && <span>{formatWhen(doc.published.published_at)} · version {doc.published.number}</span>}
             {doc?.draft && <span>· draft saved {formatWhen(doc.draft.saved_at)} by {doc.draft.author}</span>}
           </p>
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { FileText, Link2, Upload, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { MEDIA_ACCEPT, type MediaItem, uploadMedia, useMedia } from "@/lib/api/cms";
 import { INPUT } from "@/components/forms";
 
@@ -67,7 +67,7 @@ function Picker({ onPick, onClose }: { onPick: (item: MediaItem) => void; onClos
 }
 
 /** A MediaRef field: {asset_id} from the library, or {url} for an outside link such as a YouTube film. */
-export function MediaField({ title, value, onChange }: { title: string; value: Record<string, string> | null | undefined; onChange: (value: Record<string, string> | undefined) => void }) {
+export function MediaField({ title, showTitle = true, value, onChange, actions }: { title: string; showTitle?: boolean; value: Record<string, string> | null | undefined; onChange: (value: Record<string, string> | undefined) => void; actions?: ReactNode }) {
   const { data: media } = useMedia();
   const [mode, setMode] = useState<"IDLE" | "PICK" | "LINK">("IDLE");
   const [link, setLink] = useState(value?.url ?? "");
@@ -75,11 +75,12 @@ export function MediaField({ title, value, onChange }: { title: string; value: R
 
   return (
     <div>
-      <span className="mb-1.5 block px-1 text-xs text-neutral-500">{title}</span>
-      <div className="flex flex-wrap items-center gap-3 rounded-3xl border border-dashed border-neutral-300 p-3">
+      {showTitle && <span className="mb-1.5 block px-1 text-xs text-neutral-500">{title}</span>}
+      <div role="group" aria-label={title} className="flex flex-wrap items-center gap-3 rounded-3xl border border-dashed border-neutral-300 p-3">
         {chosen && <MediaThumb item={chosen} />}
-        <span className="min-w-0 flex-1 truncate text-sm">
-          {chosen ? chosen.filename : value?.asset_id ? "File not found" : value?.url ? value.url : <span className="text-neutral-400">Nothing chosen</span>}
+        {/* Empty on a phone: no "Nothing chosen", so the buttons sit at the start of a small box. */}
+        <span className={`min-w-0 flex-1 truncate text-sm ${value?.asset_id || value?.url ? "" : "hidden text-neutral-400 sm:block"}`}>
+          {chosen ? chosen.filename : value?.asset_id ? "File not found" : value?.url ? value.url : "Nothing chosen"}
         </span>
         <div className="flex flex-wrap gap-1">
           <button type="button" onClick={() => setMode(mode === "PICK" ? "IDLE" : "PICK")} className="press h-8 rounded-full px-3 text-xs font-medium hover:bg-black/5">
@@ -93,6 +94,7 @@ export function MediaField({ title, value, onChange }: { title: string; value: R
               <X className="size-3.5" />
             </button>
           )}
+          {actions}
         </div>
       </div>
       {chosen && <div className="mt-2 max-w-md"><VideoPlayer item={chosen} /></div>}

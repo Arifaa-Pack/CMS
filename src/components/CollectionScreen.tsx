@@ -7,9 +7,9 @@ import { useEffect, useState } from "react";
 import { useCollections, useDocuments } from "@/lib/api/cms";
 import { Button, ErrorState, LoadingState, PageHeader, StatusPill, enterDelay } from "@/components/ui";
 import { INPUT } from "@/components/forms";
+import { formatWhen } from "@/lib/format";
 
 const KEY_PATTERN = /^[a-z0-9][a-z0-9-]{0,99}$/;
-const formatWhen = (iso: string) => new Date(iso).toLocaleString("en-AE", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 /** A new document needs its key: the short name in its address (e.g. ac-8325), lower case, never changed later. */
 function NewDocument({ collection, existing }: { collection: string; existing: string[] }) {
@@ -54,10 +54,11 @@ export function CollectionScreen({ collection }: { collection: string }) {
   // A one-document type is on its way to the editor: never flash its list.
   if (!documents || !collections || info?.single) return <LoadingState />;
   if (!info) return <ErrorState message="This content type doesn't exist" />;
+  const waiting = documents.filter((document) => document.status !== "published").length;
 
   return (
     <>
-      <PageHeader title={info.title} subtitle={`${documents.length} ${documents.length === 1 ? "item" : "items"}`}>
+      <PageHeader title={info.title} subtitle={`${documents.length} ${documents.length === 1 ? "item" : "items"}${waiting > 0 ? ` · ${waiting} not published` : ""}`}>
         {!isAdding && (
           <Button onClick={() => setIsAdding(true)}>
             <Plus className="size-4" /> New
@@ -73,16 +74,15 @@ export function CollectionScreen({ collection }: { collection: string }) {
         {documents.length === 0 && <li className="px-3 py-8 text-center text-sm text-neutral-400">Nothing here yet</li>}
         {documents.map((document, index) => (
           <li key={document.key} className="animate-enter" style={enterDelay(index)}>
-            <Link href={`/content/${collection}/${document.key}`} className="group flex items-center gap-3 rounded-2xl px-3 py-3.5 transition-colors hover:bg-black/[0.03]">
-              <span className="min-w-0 flex-1">
+            <Link href={`/content/${collection}/${document.key}`} className="group flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl px-3 py-3.5 transition-colors hover:bg-black/[0.03]">
+              <span className="min-w-0 flex-1 basis-44">
                 <span className="block truncate text-sm font-medium transition-transform duration-500 group-hover:translate-x-1">{document.title}</span>
-                <span className="block text-xs text-neutral-400">
+                <span className="block truncate text-xs text-neutral-400">
                   {document.key} · changed {formatWhen(document.updated_at)}
-                  {document.published_version && ` · live version ${document.published_version}`}
                 </span>
               </span>
               <StatusPill status={document.status} />
-              <ArrowRight className="size-4 shrink-0 text-neutral-300 transition-transform duration-500 group-hover:translate-x-1 group-hover:text-black" />
+              <ArrowRight className="hidden size-4 shrink-0 text-neutral-300 sm:block transition-transform duration-500 group-hover:translate-x-1 group-hover:text-black" />
             </Link>
           </li>
         ))}

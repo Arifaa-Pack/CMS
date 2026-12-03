@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { INPUT, TEXTAREA } from "@/components/forms";
 import { MediaField } from "@/components/editor/MediaField";
+import { useDocuments } from "@/lib/api/cms";
 
 /**
  * Draws an edit form from a content type's JSON Schema (GET /v1/cms/collections), so a new field or type on the
@@ -35,9 +36,13 @@ type Value = unknown;
 interface Ctx {
   root: JsonSchema;
   lang: Lang;
+  /** The content type being edited (some fields get a better picker on one type). */
+  collection?: string;
 }
 
 const LONG_TEXT = 200;
+/** A link is one line, however long it may be. */
+const isLink = (name: string, schema: JsonSchema) => /(^|_)(link|url|href)$/.test(name) || schema.format === "uri";
 const humanize = (key: string) => key.replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
 
 /** Follows $ref (to $defs / definitions) and takes the non-null branch of anyOf / oneOf. */
@@ -78,6 +83,28 @@ function Label({ title, required, hint }: { title: string; required?: boolean; h
   );
 }
 
+/** A product's family, picked from the families that exist instead of typed by hand; the family key is saved as before. */
+function FamilySelect({ title, required, value, onChange }: { title: string; required?: boolean; value: Value; onChange: (value: Value) => void }) {
+  const { data: families } = useDocuments("families");
+  const current = typeof value === "string" ? value : "";
+  const isKnown = families?.some((family) => family.key === current);
+  return (
+    <label className="block">
+      <Label title={title.replace(/\s*\(key\)/i, "")} required={required} />
+      <select value={current} onChange={(event) => onChange(event.target.value || undefined)} className={INPUT}>
+        <option value="">Not set</option>
+        {/* A key that isn't in the list (or while the list loads) stays selectable, so nothing is lost. */}
+        {current && !isKnown && <option value={current}>{current}</option>}
+        {families?.map((family) => (
+          <option key={family.key} value={family.key}>
+            {family.title}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function Shared() {
   return <p className="px-1 text-xs text-neutral-400">Same as English (shared)</p>;
 }
@@ -86,10 +113,12 @@ function Shared() {
 function Field({ name, schema: raw, value, english, required, ctx, onChange }: { name: string; schema: JsonSchema; value: Value; english: Value; required?: boolean; ctx: Ctx; onChange: (value: Value) => void }) {
   const schema = resolve(raw, ctx.root);
   const type = typeOf(schema);
-  const title = schema.title || humanize(name);
+  // The section id warning is shown once, as the hint under the label.
+  const title = name === "section_id" ? "Section id" : schema.title || humanize(name);
   const isArabic = ctx.lang === "ar";
   const rtl = isArabic ? "rtl" : undefined;
 
+  if (name === "family" && ctx.collection === "products" && !isArabic) return <FamilySelect title={title} required={required} value={value} onChange={onChange} />;
   if (isMedia(schema)) return isArabic ? <div><Label title={title} /><Shared /></div> : <MediaField title={title} value={value as Record<string, string> | null} onChange={onChange} />;
   if (type === "object") return <Group title={title} schema={schema} value={value} english={english} ctx={ctx} onChange={onChange} />;
   if (type === "array") return <List title={title} schema={schema} value={value} english={english} ctx={ctx} onChange={onChange} />;
@@ -138,15 +167,20 @@ function Field({ name, schema: raw, value, english, required, ctx, onChange }: {
   const placeholder = isArabic && typeof english === "string" ? english : undefined;
   // D55: a section's id is the page's DOM id and the id the AI scrolls to; renaming it breaks the website.
   const hint = name === "section_id" ? "The website and the AI use this id: don't rename it" : schema.description;
-  const isLong = (schema.maxLength ?? 0) > LONG_TEXT;
+  const isLong = (schema.maxLength ?? 0) > LONG_TEXT && !isLink(name, schema);
   const text = typeof value === "string" ? value : "";
+  const isColour = /colou?r/i.test(name) && text.trim() !== "";
   return (
     <label className="block">
       <Label title={title} required={required && !isArabic} hint={hint} />
       {isLong ? (
-        <textarea dir={rtl} rows={3} value={text} placeholder={placeholder} maxLength={schema.maxLength} onChange={(event) => onChange(event.target.value)} className={TEXTAREA} />
+        <textarea dir={rtl} rows={2} value={text} placeholder={placeholder} maxLength={schema.maxLength} onChange={(event) => onChange(event.target.value)} className={`${TEXTAREA} max-h-80 min-h-16 field-sizing-content`} />
       ) : (
-        <input dir={rtl} type={schema.format === "date" ? "date" : "text"} value={text} placeholder={placeholder} maxLength={schema.maxLength} onChange={(event) => onChange(event.target.value)} className={INPUT} />
+        <span className="relative block">
+          <input dir={rtl} type={schema.format === "date" ? "date" : "text"} value={text} placeholder={placeholder} maxLength={schema.maxLength} onChange={(event) => onChange(event.target.value)} className={`${INPUT} ${isColour ? "pr-11" : ""}`} />
+          {/* A colour code shows its colour; an unknown code just leaves the dot empty. */}
+          {isColour && <span aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-6 -translate-y-1/2 rounded-full border border-black/10 shadow-inner" style={{ background: text.trim() || undefined }} />}
+        </span>
       )}
     </label>
   );
@@ -156,14 +190,31 @@ function Field({ name, schema: raw, value, english, required, ctx, onChange }: {
 export function Fields({ schema, value, english, ctx, onChange }: { schema: JsonSchema; value: Value; english: Value; ctx: Ctx; onChange: (value: Value) => void }) {
   const record = (value && typeof value === "object" ? value : {}) as Record<string, Value>;
   const englishRecord = (english && typeof english === "object" ? english : {}) as Record<string, Value>;
+  const field = (name: string, child: JsonSchema) => <Field name={name} schema={child} value={record[name]} english={englishRecord[name]} required={schema.required?.includes(name)} ctx={ctx} onChange={(next) => onChange({ ...record, [name]: next })} />;
+  // Switches that follow each other share one row (e.g. Oven · Microwave · Freezer safe); a phone stacks them.
+  const rows: [string, JsonSchema][][] = [];
+  for (const entry of Object.entries(schema.properties ?? {})) {
+    const previous = rows.at(-1);
+    const isSwitch = typeOf(resolve(entry[1], ctx.root)) === "boolean";
+    if (isSwitch && previous && typeOf(resolve(previous[0][1], ctx.root)) === "boolean") previous.push(entry);
+    else rows.push([entry]);
+  }
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-      {Object.entries(schema.properties ?? {}).map(([name, child]) => {
+      {rows.map((row) => {
+        const [name, child] = row[0];
+        if (row.length > 1) {
+          return (
+            <div key={name} className="flex flex-col gap-x-10 md:col-span-2 md:flex-row md:flex-wrap">
+              {row.map(([switchName, switchSchema]) => <div key={switchName}>{field(switchName, switchSchema)}</div>)}
+            </div>
+          );
+        }
         const node = resolve(child, ctx.root);
-        const isWide = ["object", "array"].includes(typeOf(node)) || (node.maxLength ?? 0) > LONG_TEXT;
+        const isWide = ["object", "array"].includes(typeOf(node)) || ((node.maxLength ?? 0) > LONG_TEXT && !isLink(name, node));
         return (
           <div key={name} className={isWide ? "md:col-span-2" : undefined}>
-            <Field name={name} schema={child} value={record[name]} english={englishRecord[name]} required={schema.required?.includes(name)} ctx={ctx} onChange={(next) => onChange({ ...record, [name]: next })} />
+            {field(name, child)}
           </div>
         );
       })}
@@ -196,6 +247,8 @@ function List({ title, schema, value, english, ctx, onChange }: { title: string;
   const isPrimitive = !["object", "array"].includes(typeOf(itemSchema)) && !isMedia(itemSchema);
   // Arabic lists of objects mirror the English items; a list of plain words (e.g. synonyms) is its own per language.
   const followsEnglish = ctx.lang === "ar" && !isPrimitive;
+  // Folded item cards (by position); everything starts open.
+  const [folded, setFolded] = useState<Set<number>>(() => new Set());
   if (ctx.lang === "ar" && !isTranslatable(schema, ctx.root)) {
     return (
       <div>
@@ -205,6 +258,12 @@ function List({ title, schema, value, english, ctx, onChange }: { title: string;
     );
   }
   const count = followsEnglish ? englishItems.length : items.length;
+  const toggle = (index: number) =>
+    setFolded((current) => {
+      const next = new Set(current);
+      if (!next.delete(index)) next.add(index);
+      return next;
+    });
   const set = (index: number, next: Value) => onChange(Object.assign(Array.from({ length: Math.max(items.length, index + 1) }, (_, i) => items[i] ?? (isPrimitive ? "" : {})), { [index]: next }));
   const move = (from: number, to: number) => {
     const next = [...items];
@@ -217,39 +276,51 @@ function List({ title, schema, value, english, ctx, onChange }: { title: string;
     return `${itemSchema.title || "Item"} ${index + 1}${label ? ` · ${String(label)}` : ""}`;
   };
 
+  const controls = (index: number) => (
+    <>
+      <button type="button" disabled={index === 0} onClick={() => move(index, index - 1)} aria-label="Move up" className="press grid size-8 place-items-center rounded-full hover:bg-black/5 disabled:opacity-30">
+        <ArrowUp className="size-3.5" />
+      </button>
+      <button type="button" disabled={index === count - 1} onClick={() => move(index, index + 1)} aria-label="Move down" className="press grid size-8 place-items-center rounded-full hover:bg-black/5 disabled:opacity-30">
+        <ArrowDown className="size-3.5" />
+      </button>
+      <button type="button" onClick={() => onChange(items.filter((_, i) => i !== index))} aria-label="Remove" className="press grid size-8 place-items-center rounded-full hover:bg-black/5">
+        <Trash2 className="size-3.5" />
+      </button>
+    </>
+  );
+
   return (
     <div className="space-y-2">
       <Label title={title} />
-      {count === 0 && <p className="px-1 text-xs text-neutral-400">{followsEnglish ? "Add items in English first" : "None yet"}</p>}
-      {Array.from({ length: count }, (_, index) => (
+      {count === 0 && followsEnglish && <p className="px-1 text-xs text-neutral-400">Add items in English first</p>}
+      {Array.from({ length: count }, (_, index) =>
+        // A photo or file is its own box: no title, no fold, and its order buttons sit beside Change and Link.
+        isMedia(itemSchema) ? (
+          <MediaField key={index} title={itemTitle(index)} showTitle={false} value={items[index] as Record<string, string> | null} onChange={(next) => set(index, next)} actions={controls(index)} />
+        ) : (
         <div key={index} className={isPrimitive ? "flex items-center gap-2" : "rounded-3xl border border-neutral-200 bg-white/50 p-4"}>
-          {!isPrimitive && <p className="mb-3 text-xs font-semibold">{itemTitle(index)}</p>}
-          <div className={isPrimitive ? "min-w-0 flex-1" : ""}>
+          {!isPrimitive && (
+            <button type="button" onClick={() => toggle(index)} aria-expanded={!folded.has(index)} className={`flex w-full cursor-pointer items-center justify-between gap-2 text-left text-xs font-semibold ${folded.has(index) ? "" : "mb-3"}`}>
+              <span className="min-w-0 truncate">{itemTitle(index)}</span>
+              <ChevronDown className={`size-4 shrink-0 transition-transform duration-300 ${folded.has(index) ? "-rotate-90" : ""}`} />
+            </button>
+          )}
+          <div className={isPrimitive ? "min-w-0 flex-1 md:w-[calc(50%-0.5rem)] md:flex-none" : folded.has(index) ? "hidden" : ""}>
             {isPrimitive ? (
               <input dir={ctx.lang === "ar" ? "rtl" : undefined} value={String(items[index] ?? "")} maxLength={itemSchema.maxLength} onChange={(event) => set(index, event.target.value)} aria-label={`${title} ${index + 1}`} className={INPUT} />
-            ) : isMedia(itemSchema) ? (
-              <MediaField title={itemTitle(index)} value={items[index] as Record<string, string> | null} onChange={(next) => set(index, next)} />
             ) : (
               <Fields schema={itemSchema} value={items[index]} english={englishItems[index]} ctx={ctx} onChange={(next) => set(index, next)} />
             )}
           </div>
           {!followsEnglish && (
-            <div className={`flex gap-1 ${isPrimitive ? "" : "mt-3 justify-end border-t border-dashed border-neutral-200 pt-3"}`}>
-              <button type="button" disabled={index === 0} onClick={() => move(index, index - 1)} aria-label="Move up" className="press grid size-8 place-items-center rounded-full hover:bg-black/5 disabled:opacity-30">
-                <ArrowUp className="size-3.5" />
-              </button>
-              <button type="button" disabled={index === count - 1} onClick={() => move(index, index + 1)} aria-label="Move down" className="press grid size-8 place-items-center rounded-full hover:bg-black/5 disabled:opacity-30">
-                <ArrowDown className="size-3.5" />
-              </button>
-              <button type="button" onClick={() => onChange(items.filter((_, i) => i !== index))} aria-label="Remove" className="press grid size-8 place-items-center rounded-full hover:bg-black/5">
-                <Trash2 className="size-3.5" />
-              </button>
-            </div>
+            <div className={`flex gap-1 ${isPrimitive ? "" : "mt-3 justify-end border-t border-dashed border-neutral-200 pt-3"} ${!isPrimitive && folded.has(index) ? "hidden" : ""}`}>{controls(index)}</div>
           )}
         </div>
-      ))}
+        ),
+      )}
       {!followsEnglish && (
-        <button type="button" onClick={() => onChange([...items, isPrimitive ? "" : isMedia(itemSchema) ? null : {}])} className="press flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-neutral-600 hover:bg-black/5 hover:text-black">
+        <button type="button" onClick={() => onChange([...items,isPrimitive ? "" : isMedia(itemSchema) ? null : {}])} className="press flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-neutral-600 hover:bg-black/5 hover:text-black">
           <Plus className="size-3.5" /> Add {(itemSchema.title || "item").toLowerCase()}
         </button>
       )}
