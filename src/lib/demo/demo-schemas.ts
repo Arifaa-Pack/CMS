@@ -10,6 +10,8 @@ const list = (title: string, items: Schema): Schema => ({ type: "array", title, 
 const object = (title: string, properties: Record<string, Schema>, required: string[] = []): Schema => ({ type: "object", title, properties, required });
 const media = (title: string): Schema => ({ $ref: "#/$defs/MediaRef", title });
 const flag = (title: string): Schema => ({ type: "boolean", title });
+/** An object with free keys (additionalProperties), like the backend's synonyms and theme. */
+const map = (title: string, values: Schema): Schema => ({ type: "object", title, additionalProperties: values });
 
 const DEFS = {
   MediaRef: object("Media", { asset_id: text("Media library file"), url: text("Or an outside link (e.g. YouTube)", 500) }),
@@ -47,7 +49,7 @@ export const SAMPLE_COLLECTIONS: { name: string; title: string; single: boolean;
       hours: text("Opening hours"),
       social: list("Social links", object("Link", { network: text("Network", 40), url: text("Link", 500) })),
       announcement: text("Announcement bar", 160),
-      theme: object("Theme", { colour_primary: text("Main colour", 9), colour_accent: text("Accent colour", 9), font_heading: text("Heading font", 60), font_body: text("Text font", 60) }),
+      theme: map("Theme", { type: "string" }),
       assistant: object("Assistant texts", { greeting: longText("Greeting"), recording_notice: longText("Recording notice"), hand_over: longText("Hand-over"), busy: longText("Busy"), offline: longText("Offline") }),
       product_pages: flag("Product pages live"),
     }, ["company_name"]),
@@ -55,7 +57,7 @@ export const SAMPLE_COLLECTIONS: { name: string; title: string; single: boolean;
   { name: "pages", title: "Pages", single: false, json_schema: schema({ title: text("Title"), path: text("Path", 200), seo, faqs: list("FAQs", faq), blocks: list("Sections", block) }, ["title", "path"]) },
   {
     name: "families", title: "Product families", single: false,
-    json_schema: schema({ name: text("Name"), short_name: text("Short name", 40), blurb: longText("Blurb"), clip: media("Clip"), hero: media("Hero"), accent_colour: text("Accent colour", 9), synonyms: list("What visitors call it", text("Word", 60)), seo }, ["name"]),
+    json_schema: schema({ name: text("Name"), short_name: text("Short name", 40), blurb: longText("Blurb"), clip: media("Clip"), hero: media("Hero"), accent_colour: text("Accent colour", 9), synonyms: map("What visitors call it", { type: "array", items: { type: "string" } }), seo }, ["name"]),
   },
   {
     name: "products", title: "Products", single: false,

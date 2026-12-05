@@ -1,12 +1,12 @@
 "use client";
 
 import {
-  Award, BadgeCheck, Building2, CircleHelp, Clapperboard, FileText, Image as ImageIcon, LayoutDashboard, LayoutGrid, LogOut, Menu, MessageSquareQuote, Package, Settings, Factory, Users, X, type LucideIcon,
+  Award, BadgeCheck, Building2, CircleHelp, Clapperboard, FileText, Image as ImageIcon, LayoutDashboard, LayoutGrid, LogOut, Menu, MessageSquareQuote, Package, Settings, Factory, Trash2, Users, X, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
-import { ROLE_LABEL } from "@/config/roles";
+import { ROLE_LABEL, canRestore } from "@/config/roles";
 import { collectionHref, useCollections } from "@/lib/api/cms";
 import { isDemoMode, subscribeDemoMode } from "@/lib/demo/demo-api";
 import { useSession } from "@/store/session";
@@ -41,7 +41,7 @@ export function Sidebar() {
   const name = user?.full_name ?? "";
   const isUnder = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
   // On a phone the bar names the page you are on; the full list opens from the Menu button.
-  const currentTitle = pathname === "/" ? "Overview" : pathname.startsWith("/media") ? "Media library" : (collections?.find((collection) => isUnder(`/content/${collection.name}`))?.title ?? "");
+  const currentTitle = pathname === "/" ? "Overview" : pathname.startsWith("/media") ? "Media library" : pathname.startsWith("/deleted") ? "Deleted items" : (collections?.find((collection) => isUnder(`/content/${collection.name}`))?.title ?? "");
 
   /** The links, as icons + names on a laptop, and with names in the phone menu (showLabel). */
   const links = (showLabel: boolean, onPick?: () => void) => (
@@ -53,6 +53,8 @@ export function Sidebar() {
       ))}
       <p className={`${SECTION} ${showLabel ? "" : "hidden md:block"}`}>Files</p>
       <NavLink href="/media" label="Media library" icon={ImageIcon} isActive={pathname.startsWith("/media")} showLabel={showLabel} onPick={onPick} />
+      {/* 4 Dec: the deleted documents, for the manager and the MD (they restore them). */}
+      {canRestore(role) && <NavLink href="/deleted" label="Deleted items" icon={Trash2} isActive={pathname.startsWith("/deleted")} showLabel={showLabel} onPick={onPick} />}
     </>
   );
 

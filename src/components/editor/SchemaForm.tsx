@@ -3,6 +3,7 @@
 import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { INPUT, TEXTAREA } from "@/components/forms";
+import { MapField } from "@/components/editor/MapField";
 import { MediaField } from "@/components/editor/MediaField";
 import { useDocuments } from "@/lib/api/cms";
 
@@ -17,6 +18,8 @@ export type JsonSchema = {
   title?: string;
   description?: string;
   properties?: Record<string, JsonSchema>;
+  /** An object with free keys (a family's synonyms per language, the site theme). */
+  additionalProperties?: JsonSchema | boolean;
   required?: string[];
   items?: JsonSchema;
   enum?: unknown[];
@@ -120,6 +123,12 @@ function Field({ name, schema: raw, value, english, required, ctx, onChange }: {
 
   if (name === "family" && ctx.collection === "products" && !isArabic) return <FamilySelect title={title} required={required} value={value} onChange={onChange} />;
   if (isMedia(schema)) return isArabic ? <div><Label title={title} /><Shared /></div> : <MediaField title={title} value={value as Record<string, string> | null} onChange={onChange} />;
+  // CMS-FIELDS: free keys. Every language is in the one map, so the Arabic tab shares it.
+  if (type === "object" && !schema.properties && typeof schema.additionalProperties === "object") {
+    if (isArabic) return <div><Label title={title} /><Shared /></div>;
+    const values = resolve(schema.additionalProperties, ctx.root);
+    return <MapField title={title} isWordLists={typeOf(values) === "array"} value={value} onChange={onChange} />;
+  }
   if (type === "object") return <Group title={title} schema={schema} value={value} english={english} ctx={ctx} onChange={onChange} />;
   if (type === "array") return <List title={title} schema={schema} value={value} english={english} ctx={ctx} onChange={onChange} />;
   if (isArabic && !isTranslatable(schema, ctx.root)) {

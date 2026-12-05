@@ -17,6 +17,8 @@ npx @stoplight/prism-cli mock docs/handoff/openapi/openapi-cms.json --port 4012
 
 ---
 
+> **4 Dec fixes (branch `Bug_Fix_1`):** soft delete of documents and media, the deleted documents page and restore (manager / MD), `cms_deleted`, ERP packing drafts: see `BUGFIX1_FRONTEND_CHANGES.md` §2.
+
 ## 1. How a change reaches the website (and the AI, and the CRM)
 
 ```
@@ -31,7 +33,7 @@ website ──GET /v1/content/... (tags)──► fresh content          AI: sit
 1. The editor saves a **draft** (`PUT /v1/cms/collections/{collection}/{key}`), previews it on the website
    (§5), and **publishes** it (`POST .../publish`).
 2. In the same transaction the CMS records the events above. Every published version is kept and can be
-   restored.
+   restored. Show who changed what and when (each version records its `actor`; #105).
 3. Within seconds the platform calls the website: **`POST {KX_APP_WEBSITE_URL}/api/revalidate`** (§4). The site
    re-renders the affected pages. **The change is live in about a minute** (SRS §7).
 4. Fallback: give every content fetch `next: { revalidate: 60, tags: [...] }`, so a missed call still heals
@@ -42,8 +44,8 @@ website ──GET /v1/content/... (tags)──► fresh content          AI: sit
 
 **Prices never appear in content** (SRS §7, D22): a field named like a price, or a text stating an amount of
 money (`AED 1.20`, `3.5 dirhams`, `$2`), is refused on save with `422 rule_violation` (`reason: cms_price`).
-Percentages ("80 % recycled aluminium") are fine. Prices live only in the CRM and reach a buyer only inside a
-manager-approved quotation.
+Percentages ("80 % recycled aluminium") are fine. Prices live only in the CRM and reach a buyer only inside an
+approved quotation.
 
 ---
 
@@ -65,14 +67,14 @@ for each type without a code change):
 
 | Collection | Key | What it holds |
 |---|---|---|
-| `site` | `site` (one document) | Company name, phones, emails, addresses, hours, social links, announcement bar, **theme colours and fonts**, the assistant's fixed texts (greeting, recording notice, hand-over, busy, offline), `product_pages` (PG-03 live?) |
+| `site` | `site` (one document) | Company name, phones, emails, addresses, hours, social links, announcement bar, **theme colours and fonts**, the assistant's fixed texts (greeting, recording notice, hand-over, busy, offline), `product_pages` (on: the AI opens the full product page `/products/<id>`; off: the quick view `/products?p=<id>`; Arifa's will be **on**, 1 Dec #90) |
 | `pages` | `home`, `products`, `about`, `quality`, `clients`, `contact`, `privacy`, … | Title, path, SEO / AEO / GEO, FAQs, and an ordered list of **blocks**: one per section, keyed by `section_id` |
 | `families` | `containers`, `foil`, `platters`, `cups-trays`, `pots`, `microwave`, `cutlery`, `cling-film` | Name, short name, blurb, clip, hero media, accent colour, **synonyms per language** (what visitors call it; the AI uses them), SEO |
-| `products` | the site's id (`ac-8325`, `sr-con-8342`, `foil-45-blue` …) | `family`, `ref` (8325), `code` (AC-1), `name`, `qty` (packing), `range` (trade / self), descriptions, specs, oven / microwave / freezer, applications, photos, video, datasheet, 3D model, FAQs, `legacy_paths` (old-site addresses), SEO |
+| `products` | the site's id (`ac-8325`, `sr-con-8342`, `foil-45-blue` …) | `family`, `ref` (8325), `code` (AC-1), `name`, `qty` (packing), `range` (trade / self), descriptions, specs, oven / microwave / freezer, applications, photos, video, datasheet, 3D model, FAQs, `legacy_paths` (old-site addresses), `erp_match` (ERP description words that link its variants, D61), SEO |
 | `tour_chapters` | `arrival`, `forming`, `lids`, `foil`, `packing`, `moulding`, `warehouse` | HM-05 chapter title, the film time in `seconds`, linked family |
 | `stations` | `material-in` … `dispatch` | QA-02 the seven checked stations |
 | `faqs`, `certificates` | free keys | Questions and answers; certificate title, issuer, file, validity |
-| `clients`, `industries`, `stories` | free keys | CL-02 logos, CL-01 the six delivery stops (trade, use, product kit), CL-03 stories. All have `sample: true` until Arifa approves |
+| `clients`, `industries`, `stories` | free keys | CL-02 logos, CL-01 the six delivery stops (trade, use, product kit), CL-03 stories. Client logos and stories have `sample: true` until Arifa approves |
 | `leadership` | free keys | AB-05 / AB-06 the CEO and the directors (role, quote, message, photo) |
 
 **`section_id` is a contract with the website and the AI (D55):** it is the DOM `id` the page renders and the id
@@ -110,8 +112,21 @@ holds anything else a section needs. `keywords` are the words that lead the AI t
 A website product (`ac-8325`) is the **marketing record**. What Arifa actually sells, prices and stocks are its
 **variants** in the CRM: the ERP items (8325 container 1*1000, 1*400; 45 cm foil in about 20 roll weights; retail
 packs). Each variant is linked to its website product by the product's id. The website shows the product; the
-assistant explains the variants (packing, availability as "in stock" / "limited" / "made to order", quantity
+assistant explains the variants (packing, availability as "we can supply it" / "made to order" (never stock, a stock level or "limited", #91), quantity
 breaks) and the quotation carries the exact variant. **No variant data and no price is in this API.**
+
+### Product pages and specifications (1 Dec)
+
+**`site.product_pages`** (OPEN_QUESTIONS #90) decides where the assistant opens a product: **on** → the full
+product page `/products/<id>` (PG-03) or another dedicated page; **off** → the quick view `/products?p=<id>`.
+Arifa's site has product pages, so the switch is **on** in Arifa's seed (go-live checklist E). The assistant
+takes the view from the switch (WP-D14, built 2 Dec).
+
+**Each product's approved `specs`** (OPEN_QUESTIONS #87, #88): `material`, `capacity`, `dimensions`,
+`thickness`, `colours`, `lid_options`, `pieces_per_carton`. Editors fill them in for every product, from
+Arifa's approved figures. The assistant states only the specifications returned from these fields (the site map
+carries them), and a spec guard replaces any other size, dimension or capacity in a reply with "Our team will
+confirm." and logs a knowledge gap (WP-D13, built 2 Dec). An empty field means the assistant says that line.
 
 ### Media
 
@@ -147,7 +162,7 @@ X-Kx-Signature: sha256=<hex HMAC-SHA256(KX_APP_WEBSITE_REVALIDATE_SECRET, "<time
   404 or drops the item).
 
 Tag your fetches with the same names: `site`, `pages:<slug>`, `families`, `products`, `products:<id>`,
-`family:<id>`, `manifest`, `sitemap`, `<collection>`. A Next.js route handler sketch is in FRONTEND_GUIDE.md.
+`family:<id>`, `manifest`, `sitemap`, and for any other collection `<collection>` / `<collection>:<key>`. A Next.js route handler sketch is in FRONTEND_GUIDE.md.
 
 ---
 
@@ -177,7 +192,7 @@ grows on every publish anywhere.
 |---|---|
 | 404 | The document is unknown or not published |
 | 409 | A colleague saved the draft meanwhile: reload, then save again with the new `revision` |
-| 422 `rule_violation` | `reason` is `cms_price` (a price in content), `cms_invalid` (a field breaks its schema; the message names it, e.g. `ar.blocks.2.heading`), `cms_family` (publish the family first), `cms_no_draft`, `cms_media_type` / `cms_media_size` |
+| 422 `rule_violation` | `reason` is `cms_price` (a price in content), `cms_invalid` (a field breaks its schema; the message names it, e.g. `ar.blocks.2.heading`), `cms_locale` (`en` missing, or a language other than `en` / `ar`), `cms_key` (the site document is `site/site`), `cms_family` (publish the family first), `cms_no_draft`, `cms_not_published` (unpublish of a document that is not live), `cms_media_type` / `cms_media_size` / `cms_media_hash`, `cms_media_missing` (confirm before the file reached storage) |
 | 401 / 403 | Admin routes without a staff token, or with a role that may not edit content |
 | 503 | Media storage is not configured |
 
@@ -208,6 +223,7 @@ Every content type with its JSON Schema (fields, types, limits), to draw the edi
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -243,6 +259,7 @@ The documents of one content type, in display order, with their state (draft / p
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -278,7 +295,9 @@ One document: its open draft (with `revision`, needed to save) and its live vers
     "saved_at": "2026-12-15T09:00:00+04:00",
     "published_at": "2026-12-15T09:00:00+04:00",
     "published_by": "<published_by>",
-    "note": "<note>"
+    "note": "<note>",
+    "author_name": "<author_name>",
+    "published_by_name": "<published_by_name>"
   },
   "published": {
     "number": 1,
@@ -289,13 +308,16 @@ One document: its open draft (with `revision`, needed to save) and its live vers
     "saved_at": "2026-12-15T09:00:00+04:00",
     "published_at": "2026-12-15T09:00:00+04:00",
     "published_by": "<published_by>",
-    "note": "<note>"
+    "note": "<note>",
+    "author_name": "<author_name>",
+    "published_by_name": "<published_by_name>"
   }
 }
 ```
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -346,12 +368,45 @@ Save the draft (creates the document when new). Send the `revision` you loaded; 
   "saved_at": "2026-12-15T09:00:00+04:00",
   "published_at": "2026-12-15T09:00:00+04:00",
   "published_by": "<published_by>",
-  "note": "<note>"
+  "note": "<note>",
+  "author_name": "<author_name>",
+  "published_by_name": "<published_by_name>"
 }
 ```
 
 </details>
 
+**Response 4XX:** `Problem`
+
+---
+
+#### `DELETE /v1/cms/collections/{collection}/{key}`
+
+4 Dec: SOFT delete. A live document first comes off the website; every version is kept; the manager or the MD restores it from `GET /v1/cms/deleted` (as a draft).
+
+**Who:** content_editor, admin, manager, md
+
+**Parameters**
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `collection` | path | string | yes |  |
+| `key` | path | string | yes |  |
+
+**Request body** (`application/json`): `DeleteIn` or null
+
+<details><summary>Example request</summary>
+
+```json
+{
+  "reason": "<reason>"
+}
+```
+
+</details>
+
+**Response 204:** (no body)
+**Response 4XX:** `Problem`
 
 ---
 
@@ -398,12 +453,15 @@ Put the draft live. The website re-renders the affected pages within about a min
   "saved_at": "2026-12-15T09:00:00+04:00",
   "published_at": "2026-12-15T09:00:00+04:00",
   "published_by": "<published_by>",
-  "note": "<note>"
+  "note": "<note>",
+  "author_name": "<author_name>",
+  "published_by_name": "<published_by_name>"
 }
 ```
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -421,6 +479,7 @@ Take the document off the website (versions are kept; publish again to bring it 
 | `key` | path | string | yes |  |
 
 **Response 204:** (no body)
+**Response 4XX:** `Problem`
 
 ---
 
@@ -438,6 +497,54 @@ Throw the open draft away (a document that was never published disappears with i
 | `key` | path | string | yes |  |
 
 **Response 204:** (no body)
+**Response 4XX:** `Problem`
+
+---
+
+#### `GET /v1/cms/deleted`
+
+4 Dec, manager / MD: every deleted document, newest first: what, who, when, why.
+
+**Who:** manager, md
+
+**Response 200:** list of `DeletedDocumentOut`
+
+<details><summary>Example response 200</summary>
+
+```json
+[
+  {
+    "collection": "<collection>",
+    "key": "<key>",
+    "deleted_at": "2026-12-15T09:00:00+04:00",
+    "deleted_by": "<deleted_by>",
+    "deleted_by_name": "<deleted_by_name>",
+    "delete_reason": "<delete_reason>"
+  }
+]
+```
+
+</details>
+
+**Response 4XX:** `Problem`
+
+---
+
+#### `POST /v1/cms/deleted/{collection}/{key}/restore`
+
+4 Dec, manager / MD: bring a deleted document back as a DRAFT (publish it to go live again).
+
+**Who:** manager, md
+
+**Parameters**
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `collection` | path | string | yes |  |
+| `key` | path | string | yes |  |
+
+**Response 204:** (no body)
+**Response 4XX:** `Problem`
 
 ---
 
@@ -467,13 +574,16 @@ Every version, newest first (each publish is kept).
     "saved_at": "2026-12-15T09:00:00+04:00",
     "published_at": "2026-12-15T09:00:00+04:00",
     "published_by": "<published_by>",
-    "note": "<note>"
+    "note": "<note>",
+    "author_name": "<author_name>",
+    "published_by_name": "<published_by_name>"
   }
 ]
 ```
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -505,20 +615,37 @@ Copy an earlier version into the draft; publish it to go live again.
   "saved_at": "2026-12-15T09:00:00+04:00",
   "published_at": "2026-12-15T09:00:00+04:00",
   "published_by": "<published_by>",
-  "note": "<note>"
+  "note": "<note>",
+  "author_name": "<author_name>",
+  "published_by_name": "<published_by_name>"
 }
 ```
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
 #### `POST /v1/cms/preview-token`
 
-A 30-minute token that makes the website show drafts (Next.js draft mode).
+A 30-minute token that makes the website show drafts (Next.js draft mode). Send the open document (`collection`, `key`, `locale`) and the link opens its page (`&path=`); without a body, or for a document not saved yet, it opens the home page.
 
 **Who:** content_editor, admin, manager, md
+
+**Request body** (`application/json`): `PreviewIn` or null
+
+<details><summary>Example request</summary>
+
+```json
+{
+  "collection": "<collection>",
+  "key": "<key>",
+  "locale": "en"
+}
+```
+
+</details>
 
 **Response 200:** `PreviewOut`
 
@@ -528,12 +655,14 @@ A 30-minute token that makes the website show drafts (Next.js draft mode).
 {
   "token": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIuLi4ifQ.signature",
   "expires_at": "2026-12-15T09:00:00+04:00",
-  "url": "https://www.arifapack.com/products"
+  "url": "https://www.arifapack.com/products",
+  "path": "/products"
 }
 ```
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -571,6 +700,7 @@ The library, newest first (`kind` = image, video, application (PDF) or model (3D
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -620,6 +750,7 @@ Step 1: ask where to upload. PUT the file to `upload_url` with `headers`, then c
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -673,6 +804,7 @@ Step 2: the browser's PUT succeeded; the file joins the library.
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -724,6 +856,80 @@ Alt text per language (accessibility and SEO).
 
 </details>
 
+**Response 4XX:** `Problem`
+
+---
+
+#### `DELETE /v1/cms/media/{asset_id}`
+
+4 Dec: SOFT delete: off the library list; pages that use the file keep it; the manager or the MD restores it (`POST /v1/cms/media/{id}/restore`).
+
+**Who:** content_editor, admin, manager, md
+
+**Parameters**
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `asset_id` | path | string | yes |  |
+| `reason` | query | string or null | no |  |
+
+**Response 200:** `MediaOut`
+
+<details><summary>Example response 200</summary>
+
+```json
+{
+  "id": "<id>",
+  "src": "<src>",
+  "filename": "<filename>",
+  "content_type": "<content_type>",
+  "size_bytes": 1,
+  "width": 1,
+  "height": 1,
+  "alt": {},
+  "created_at": "2026-12-15T09:00:00+04:00"
+}
+```
+
+</details>
+
+**Response 4XX:** `Problem`
+
+---
+
+#### `POST /v1/cms/media/{asset_id}/restore`
+
+4 Dec, manager / MD: bring a deleted file back to the library.
+
+**Who:** manager, md
+
+**Parameters**
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `asset_id` | path | string | yes |  |
+
+**Response 200:** `MediaOut`
+
+<details><summary>Example response 200</summary>
+
+```json
+{
+  "id": "<id>",
+  "src": "<src>",
+  "filename": "<filename>",
+  "content_type": "<content_type>",
+  "size_bytes": 1,
+  "width": 1,
+  "height": 1,
+  "alt": {},
+  "created_at": "2026-12-15T09:00:00+04:00"
+}
+```
+
+</details>
+
+**Response 4XX:** `Problem`
 
 ---
 
@@ -759,6 +965,7 @@ Site settings: company name, phones, emails, addresses, hours, social links, ann
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -786,6 +993,7 @@ D55: the site map the AI assistant uses (pages and their section ids, families w
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -820,6 +1028,7 @@ One page with its section blocks (home, products, about, quality, clients, conta
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -860,6 +1069,7 @@ The product families, in their display order (HM-01, HM-04, PR-02).
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -903,6 +1113,7 @@ The catalogue (PR-03), in catalogue order; filters as on the site: `family`, `q`
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -967,6 +1178,7 @@ PG-03: one product with its family, previous / next in the catalogue (PD-04) and
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -1008,6 +1220,7 @@ Any other collection, in display order: `tour_chapters` (HM-05), `stations` (QA-
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -1034,6 +1247,7 @@ Every published page, family and product, in English and Arabic, for `/sitemap.x
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -1059,6 +1273,7 @@ Old-site addresses that move permanently to their new page (design doc §9): eac
 
 </details>
 
+**Response 4XX:** `Problem`
 
 ---
 
@@ -1107,6 +1322,17 @@ One published document in one language. `data` follows the collection's schema (
 | `locale` | `en` \| `ar` | yes |  |
 | `revision` | integer | yes |  |
 | `items` | list of `ContentDoc` | yes |  |
+
+### `DeletedDocumentOut`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `collection` | string | yes |  |
+| `key` | string | yes |  |
+| `deleted_at` | string (date-time) | yes |  |
+| `deleted_by` | string or null | yes |  |
+| `deleted_by_name` | string or null | yes |  |
+| `delete_reason` | string or null | yes |  |
 
 ### `DocumentOut`
 
@@ -1180,6 +1406,7 @@ What the AI may say about a product and where it lives on the site. Never a pric
 | `path_en` | string | no | default `""` |
 | `path_ar` | string | no | default `""` |
 | `has_photo` | boolean | no | default `true` |
+| `specs` | map of string | no |  |
 
 ### `ManifestSection`
 
@@ -1214,6 +1441,20 @@ One section of a page. `id` is the DOM id the website scrolls to (a contract wit
 | `token` | string | yes |  |
 | `expires_at` | string (date-time) | yes |  |
 | `url` | string or null | yes |  |
+| `path` | string or null | no |  |
+
+### `Problem`
+
+RFC 9457 problem details. A refused business rule (422) also carries `reason` (a stable code the screen can switch on) and sometimes `fields` / `errors`.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `type` | string | yes |  |
+| `title` | string | yes |  |
+| `status` | integer | yes |  |
+| `detail` | string | yes |  |
+| `instance` | string | no |  |
+| `reason` | string | no |  |
 
 ### `ProductDetail`
 
@@ -1313,6 +1554,8 @@ D55: everything the assistant may show on the website. `revision` changes on eve
 | `published_at` | string (date-time) or null | yes |  |
 | `published_by` | string or null | yes |  |
 | `note` | string or null | yes |  |
+| `author_name` | string or null | no |  |
+| `published_by_name` | string or null | no |  |
 
 ### `VersionSummary`
 
@@ -1325,4 +1568,6 @@ D55: everything the assistant may show on the website. `revision` changes on eve
 | `published_at` | string (date-time) or null | yes |  |
 | `published_by` | string or null | yes |  |
 | `note` | string or null | yes |  |
+| `author_name` | string or null | no |  |
+| `published_by_name` | string or null | no |  |
 

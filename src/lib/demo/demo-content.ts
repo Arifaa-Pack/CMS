@@ -37,12 +37,12 @@ function seed(collection: string, key: string, en: Record<string, unknown>, ar: 
 }
 
 const docs: Doc[] = [
-  seed("site", "site", { company_name: "Arifa Pack", phones: ["+971 00 000 0000"], emails: ["info@example.com"], hours: "Sample hours", announcement: "", product_pages: false, assistant: { greeting: SAMPLE } }),
+  seed("site", "site", { company_name: "Arifa Pack", phones: ["+971 00 000 0000"], emails: ["info@example.com"], hours: "Sample hours", announcement: "", theme: { colour_primary: "#000000", font_heading: "Inter" }, product_pages: false, assistant: { greeting: SAMPLE } }),
   seed("pages", "home", { title: "Home", path: "/", seo: { title: "Home", description: SAMPLE }, blocks: [{ section_id: "top", design_id: "HM-01", heading: "Sample heading", body: SAMPLE }, { section_id: "factory", design_id: "HM-03", heading: "Sample heading", items: [{ title: "Caption 1" }, { title: "Caption 2" }] }] }, { title: "الرئيسية" }),
   seed("pages", "about", { title: "About", path: "/about", blocks: [{ section_id: "story", design_id: "AB-02", heading: "Sample heading", body: SAMPLE }] }, {}, "changed"),
   seed("pages", "contact", { title: "Contact", path: "/contact", blocks: [{ section_id: "enquiry", design_id: "CT-01", heading: "Sample heading" }] }),
   ...["containers", "foil", "platters", "cups-trays", "pots", "microwave", "cutlery", "cling-film"].map((key, index) =>
-    Object.assign(seed("families", key, { name: key.replace("-", " & ").replace(/^\w/, (letter) => letter.toUpperCase()), blurb: SAMPLE, synonyms: [] }), { sort_order: index }),
+    Object.assign(seed("families", key, { name: key.replace("-", " & ").replace(/^\w/, (letter) => letter.toUpperCase()), blurb: SAMPLE, synonyms: key === "containers" ? { en: ["takeaway box", "food container"], ar: ["علبة طعام"] } : {} }), { sort_order: index }),
   ),
   seed("products", "ac-8325", { family: "containers", ref: "8325", code: "AC-1", name: "Sample container 8325", qty: "Sample packing", range: "trade", short_description: SAMPLE, oven: true, freezer: true, applications: [], photos: [{ asset_id: "media-1" }] }),
   seed("products", "foil-45-blue", { family: "foil", ref: "45", name: "Sample foil roll 45 cm", range: "self", short_description: SAMPLE }, {}, "draft"),
@@ -56,11 +56,33 @@ const docs: Doc[] = [
   seed("leadership", "sample-director", { name: "Sample name", role: "Director", message: SAMPLE }),
 ];
 
+// 4 Dec: an ERP import in the CRM left a draft with the new packing on this product.
+{
+  const product = docs.find((doc) => doc.collection === "products" && doc.key === "ac-8325")!;
+  const data = structuredClone(product.published!.data) as Data;
+  data.en = { ...data.en, qty: "6 units of 1000 pcs" };
+  product.draft = { ...version(2, data, "draft", "system:erp-import"), note: "Packing from the ERP import" };
+}
+
 const media: Schemas["MediaOut"][] = [
   ["media-1", "/images/products/aluminium-container-250-250.png", "aluminium-container.png", 250, 250],
   ["media-2", "/images/products/aluminium-foil-250-250.png", "aluminium-foil.png", 250, 250],
   ["media-3", "/images/hero/innovating.png", "hero.png", 1200, 600],
 ].map(([id, src, filename, width, height]) => ({ id: String(id), src: String(src), filename: String(filename), content_type: "image/png", size_bytes: 110_000, width: Number(width), height: Number(height), alt: { en: "Sample image" }, created_at: now() }));
+
+// ---------- Deleted (always soft, 4 Dec) ----------
+
+const deletedDocs: { doc: Doc; info: Schemas["DeletedDocumentOut"] }[] = [];
+const deletedMedia: Schemas["MediaOut"][] = [];
+
+function softDelete(doc: Doc, author: string, reason: unknown) {
+  // A live page first comes off the website; every version is kept.
+  if (doc.published) doc.published.status = "archived";
+  Object.assign(doc, { published: null });
+  docs.splice(docs.indexOf(doc), 1);
+  deletedDocs.unshift({ doc, info: { collection: doc.collection, key: doc.key, deleted_at: now(), deleted_by: "user:sample", deleted_by_name: author, delete_reason: typeof reason === "string" && reason.trim() ? reason.trim() : null } });
+}
+const isDeletedKey = (collection: string, key: string) => deletedDocs.some(({ doc }) => doc.collection === collection && doc.key === decodeURIComponent(key));
 
 // ---------- Rules ----------
 
@@ -89,6 +111,7 @@ function withDoc(handle: (doc: Doc, body: Body, number: number) => Response): Ha
 function saveDraft([collection, key]: string[], body: Body, author: string) {
   if (!SAMPLE_COLLECTIONS.some((item) => item.name === collection)) return problem(404, "Unknown content type");
   if (hasPrice(body.data)) return problem(422, "Prices can't be in content", { reason: "cms_price" });
+  if (isDeletedKey(collection, key)) return problem(409, "This key belongs to a deleted document", { reason: "cms_deleted" });
   let doc = find(collection, key);
   if (!doc) {
     doc = { collection, key: decodeURIComponent(key), sort_order: docs.filter((item) => item.collection === collection).length, updated_at: now(), draft: null, published: null, history: [] };
@@ -123,11 +146,30 @@ export const CONTENT_ROUTES: [string, RegExp, Handler][] = [
     Object.assign(doc, { published: null, updated_at: now() });
     return new Response(null, { status: 204 });
   })],
-  ["DELETE", /^\/v1\/cms\/collections\/([^/]+)\/([^/]+)\/draft$/, withDoc((doc) => {
-    doc.draft = null;
-    if (!doc.published && doc.history.length === 0) docs.splice(docs.indexOf(doc), 1);
+  // 4 Dec: discarding a never-published document deletes it softly (it shows in the deleted list).
+  ["DELETE", /^\/v1\/cms\/collections\/([^/]+)\/([^/]+)\/draft$/, (params, body, query, author) =>
+    withDoc((doc) => {
+      if (!doc.published && doc.history.length === 0) softDelete(doc, author, "Draft discarded");
+      else doc.draft = null;
+      return new Response(null, { status: 204 });
+    })(params, body, query, author)],
+  ["DELETE", /^\/v1\/cms\/collections\/([^/]+)\/([^/]+)$/, (params, body, query, author) =>
+    withDoc((doc) => {
+      softDelete(doc, author, body.reason);
+      return new Response(null, { status: 204 });
+    })(params, body, query, author)],
+  ["GET", /^\/v1\/cms\/deleted$/, () => json(deletedDocs.map(({ info }) => info))],
+  // Restored as a draft (from the last version's content): publish it to go live again.
+  ["POST", /^\/v1\/cms\/deleted\/([^/]+)\/([^/]+)\/restore$/, ([collection, key], _, __, author) => {
+    const index = deletedDocs.findIndex(({ doc }) => doc.collection === collection && doc.key === decodeURIComponent(key));
+    if (index === -1) return problem(404, "Not in the deleted list");
+    const [{ doc }] = deletedDocs.splice(index, 1);
+    const last = doc.draft ?? doc.history[0];
+    if (!doc.draft && last) doc.draft = { ...version(doc.history.length + 1, structuredClone(last.data) as Data, "draft", author), note: "Restored after delete" };
+    doc.updated_at = now();
+    docs.push(doc);
     return new Response(null, { status: 204 });
-  })],
+  }],
   ["GET", /^\/v1\/cms\/collections\/([^/]+)\/([^/]+)\/versions$/, withDoc((doc) => json([...(doc.draft ? [doc.draft] : []), ...doc.history].map(summary)))],
   ["POST", /^\/v1\/cms\/collections\/([^/]+)\/([^/]+)\/versions\/(\d+)\/restore$/, withDoc((doc, _, number) => {
     const old = doc.history.find((item) => item.number === number);
@@ -135,8 +177,13 @@ export const CONTENT_ROUTES: [string, RegExp, Handler][] = [
     doc.draft = { ...version(doc.history.length + 1, structuredClone(old.data) as Data, "draft", "You"), revision: (doc.draft?.revision ?? 0) + 1, note: `Restored from version ${number}` };
     return json(doc.draft);
   })],
-  // The website address isn't set in sample mode, so the preview has no link to open.
-  ["POST", /^\/v1\/cms\/preview-token$/, () => json({ token: crypto.randomUUID(), expires_at: new Date(Date.now() + 30 * 60_000).toISOString(), url: null })],
+  // The website address isn't set in sample mode, so the preview has no link to open; the page path is still worked out.
+  ["POST", /^\/v1\/cms\/preview-token$/, (_, body) => {
+    const doc = typeof body.collection === "string" && typeof body.key === "string" ? find(body.collection, body.key) : undefined;
+    const prefix = body.locale === "ar" ? "/ar" : "";
+    const path = !doc ? "/" : doc.collection === "pages" ? `${prefix}${String(((doc.draft ?? doc.published)?.data as Data | undefined)?.en?.path ?? "/")}` : `${prefix}/${doc.collection}/${doc.key}`;
+    return json({ token: crypto.randomUUID(), expires_at: new Date(Date.now() + 30 * 60_000).toISOString(), url: null, path });
+  }],
   ["GET", /^\/v1\/cms\/media$/, (_, __, query) => json(media.filter((item) => !query.get("kind") || item.content_type.startsWith(query.get("kind")!)))],
   ["POST", /^\/v1\/cms\/media\/uploads$/, (_, body) => {
     const id = `media-${media.length + 1}`;
@@ -150,6 +197,20 @@ export const CONTENT_ROUTES: [string, RegExp, Handler][] = [
     const isBadSize = (value: unknown) => typeof value === "number" && (value <= 0 || value > 20_000);
     if (isBadSize(body.width) || isBadSize(body.height)) return problem(422, "width / height: must be between 1 and 20000, or empty");
     return item ? json(Object.assign(item, { width: body.width ?? null, height: body.height ?? null })) : problem(404, "Media not found");
+  }],
+  ["DELETE", /^\/v1\/cms\/media\/([^/]+)$/, ([id]) => {
+    const index = media.findIndex((entry) => entry.id === id);
+    if (index === -1) return problem(404, "Media not found");
+    const [item] = media.splice(index, 1);
+    deletedMedia.push(item);
+    return json(item);
+  }],
+  ["POST", /^\/v1\/cms\/media\/([^/]+)\/restore$/, ([id]) => {
+    const index = deletedMedia.findIndex((entry) => entry.id === id);
+    if (index === -1) return problem(404, "Not a deleted file");
+    const [item] = deletedMedia.splice(index, 1);
+    media.unshift(item);
+    return json(item);
   }],
   ["PATCH", /^\/v1\/cms\/media\/([^/]+)$/, ([id], body) => {
     const item = media.find((entry) => entry.id === id);

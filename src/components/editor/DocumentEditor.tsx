@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
-  type DocumentOut, type LocalizedData, discardDraft, publishDocument, restoreVersion, saveDraft, startPreview, unpublishDocument, useCollections, useDocument, useVersions,
+  type DocumentOut, type LocalizedData, authorLabel, discardDraft, isErpDraft, publishDocument, restoreVersion, saveDraft, startPreview, unpublishDocument, useCollections, useDocument, useVersions,
 } from "@/lib/api/cms";
+import { DeleteDocument } from "@/components/editor/DeleteDocument";
 import { showToast } from "@/components/Toaster";
 import { Button, ErrorState, LoadingState, SegmentedControl, StatusPill } from "@/components/ui";
 import { Fields, type JsonSchema, type Lang, prune } from "@/components/editor/SchemaForm";
@@ -31,7 +32,9 @@ function Versions({ collection, docKey }: { collection: string; docKey: string }
           <span>
             <span className="font-medium">Version {version.number}</span> <StatusPill status={version.status} />
             <span className="block text-xs text-neutral-500">
-              {version.status === "draft" ? `Saved ${formatWhen(version.saved_at)} by ${version.author}` : `Published ${formatWhen(version.published_at)} by ${version.published_by ?? version.author}`}
+              {version.status === "draft"
+                ? `Saved ${formatWhen(version.saved_at)} by ${authorLabel(version.author, version.author_name)}`
+                : `Published ${formatWhen(version.published_at)} by ${version.published_by ? authorLabel(version.published_by, version.published_by_name) : authorLabel(version.author, version.author_name)}`}
               {version.note && ` · “${version.note}”`}
             </span>
           </span>
@@ -83,9 +86,9 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
   const preview = () =>
     busy(async () => {
       if (isChanged && !(await save())) return;
-      const token = await startPreview();
+      const token = await startPreview(collection, docKey, lang);
       if (token?.url) window.open(token.url, "_blank", "noopener");
-      else if (token) showToast("The website address isn't set on the backend yet, so there's no page to preview");
+      else if (token) showToast(`The website address isn't set on the backend yet, so there's no page to preview${token.path ? ` (it would open ${token.path})` : ""}`);
     });
   const discard = () =>
     busy(async () => {
@@ -153,6 +156,7 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
             <Undo2 className="size-4" /> Take off the website
           </Button>
         )}
+        {!isNew && !isSingle && <DeleteDocument collection={collection} docKey={docKey} isLive={Boolean(doc?.published)} />}
       </div>
       {showVersions && (
         <section className="animate-enter panel mt-4 p-5">
@@ -189,8 +193,10 @@ export function DocumentEditor({ collection, docKey }: { collection: string; doc
           <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-neutral-500">
             {isNew ? "New: not saved yet" : doc && <StatusPill status={statusOf(doc)} />}
             {doc?.published && <span>{formatWhen(doc.published.published_at)} · version {doc.published.number}</span>}
-            {doc?.draft && <span>· draft saved {formatWhen(doc.draft.saved_at)} by {doc.draft.author}</span>}
+            {doc?.draft && <span>· draft saved {formatWhen(doc.draft.saved_at)} by {authorLabel(doc.draft.author, doc.draft.author_name)}</span>}
           </p>
+          {/* 4 Dec: an ERP import in the CRM put the new packing in this draft; the editor checks it and publishes. */}
+          {doc?.draft && isErpDraft(doc.draft.author) && <p className="mt-2 inline-block rounded-full bg-black px-3 py-1 text-xs font-medium text-white">New packing from the ERP import: check it and publish</p>}
         </div>
       </header>
       {/* A fresh form whenever the stored draft or live version changes (after a save, publish or restore). */}

@@ -14,6 +14,7 @@ export type DocumentOut = Schemas["DocumentOut"];
 export type Version = Schemas["VersionOut"];
 export type VersionSummary = Schemas["VersionSummary"];
 export type MediaItem = Schemas["MediaOut"];
+export type DeletedDocument = Schemas["DeletedDocumentOut"];
 /** Content per language: {"en": {...}, "ar": {...}}. English is complete; Arabic holds what is translated. */
 export type LocalizedData = { en?: Record<string, unknown>; ar?: Record<string, unknown> };
 
@@ -24,6 +25,13 @@ const COLLECTIONS = "cms:collections";
 const docsKey = (collection: string) => `cms:docs:${collection}`;
 const docKey = (collection: string, key: string) => `cms:doc:${collection}:${key}`;
 const MEDIA = "cms:media";
+const DELETED = "cms:deleted";
+
+/** CMS-AUTHOR: the name when the backend sends it; a system job in words; a bare id as "a colleague". */
+const SYSTEM_AUTHORS: Record<string, string> = { "system:import-site": "Website import", "system:erp-import": "ERP import" };
+export const authorLabel = (id: string | null | undefined, name?: string | null) => name || (id && SYSTEM_AUTHORS[id]) || (id && !/^(user|system):/.test(id) ? id : "a colleague");
+/** 4 Dec: an ERP import in the CRM leaves a product draft with the new packing for the editor to review. */
+export const isErpDraft = (author: string | null | undefined) => author === "system:erp-import";
 
 const docPath = (collection: string, key: string) => ({ params: { path: { collection, key } } });
 
@@ -44,6 +52,8 @@ export async function runAction<T>(call: () => Promise<T>, success: string, refr
 /** The backend's reasons (CMS_API.md §7) in plain words; anything else keeps its own message. */
 function messageOf(error: unknown): string {
   if (!(error instanceof ApiError)) return "Something went wrong";
+  // 4 Dec: the key belongs to a deleted document.
+  if (error.reason === "cms_deleted") return "This key belongs to a deleted document: ask the manager or the MD to restore it, or use another key";
   if (error.status === 409) return "A colleague saved this meanwhile: it was reloaded, please make your change again";
   const reasons: Record<string, string> = {
     cms_price: "No prices in content: prices only appear in the CRM's approved quotes",
@@ -99,7 +109,7 @@ export function unpublishDocument(collection: string, key: string) {
   );
 }
 
-/** A document that was never published disappears with its draft. */
+/** A document that was never published goes to the deleted list with its draft (the manager or the MD can restore it). */
 export function discardDraft(collection: string, key: string) {
   return runAction(
     async () => {
@@ -120,9 +130,41 @@ export function restoreVersion(collection: string, key: string, number: number) 
   );
 }
 
-/** A 30-minute token; `url` opens the website in draft mode (null until the website address is set on the backend). */
-export function startPreview() {
-  return runAction(async () => unwrap(await api.POST("/v1/cms/preview-token")), "Preview ready", []);
+/**
+ * A 30-minute token; `url` opens the website in draft mode on the open document's page (CMS-PREVIEW), or the home page
+ * for a document not saved yet. `url` is null until the website address is set on the backend.
+ */
+export function startPreview(collection: string, key: string, locale: "en" | "ar") {
+  return runAction(async () => unwrap(await api.POST("/v1/cms/preview-token", { body: { collection, key, locale } })), "Preview ready", []);
+}
+
+// ---------- Delete (always soft) and restore: 4 Dec ----------
+
+/** Every editor; a live page first comes off the website. Every version is kept. */
+export function deleteDocument(collection: string, key: string, reason: string) {
+  return runAction(
+    async () => {
+      unwrap(await api.DELETE("/v1/cms/collections/{collection}/{key}", { ...docPath(collection, key), body: { reason: reason.trim() || null } }));
+      return true;
+    },
+    "Deleted: the manager or the MD can restore it",
+    [...afterChange(collection, key), DELETED],
+  );
+}
+
+/** Manager / MD (null skips the call). */
+export const useDeletedDocuments = (canSee: boolean) => useApi(canSee ? DELETED : null, async () => unwrap(await api.GET("/v1/cms/deleted")));
+
+/** It comes back as a draft: publish it to go live again. */
+export function restoreDocument(item: DeletedDocument) {
+  return runAction(
+    async () => {
+      unwrap(await api.POST("/v1/cms/deleted/{collection}/{key}/restore", docPath(item.collection, item.key)));
+      return true;
+    },
+    "Restored as a draft: publish it to go live",
+    [DELETED, ...afterChange(item.collection, item.key)],
+  );
 }
 
 // ---------- Media (straight from the browser to storage) ----------
@@ -198,6 +240,15 @@ export function uploadMedia(file: File, altEn: string) {
     `${file.name} uploaded`,
     [MEDIA],
   );
+}
+
+/** Every editor; pages that use the file keep it. Off the library until the manager or the MD restores it. */
+export function deleteMedia(item: MediaItem, reason: string) {
+  return runAction(async () => unwrap(await api.DELETE("/v1/cms/media/{asset_id}", { params: { path: { asset_id: item.id }, query: { reason: reason.trim() || null } } })), `${item.filename} deleted`, [MEDIA]);
+}
+
+export function restoreMedia(item: MediaItem) {
+  return runAction(async () => unwrap(await api.POST("/v1/cms/media/{asset_id}/restore", { params: { path: { asset_id: item.id } } })), `${item.filename} restored`, [MEDIA]);
 }
 
 /** Alt text per language: what the image shows, for screen readers and search. */
