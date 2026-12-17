@@ -343,6 +343,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cms/deleted/{collection}/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deleted Document
+         * @description #199 (17 Dec), manager / MD: one deleted document in full: who deleted it, when and why, and every
+         *     version, newest first (what it said, who saved or published it, when).
+         */
+        get: operations["deleted_document_v1_cms_deleted__collection___key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cms/deleted/{collection}/{key}/restore": {
         parameters: {
             query?: never;
@@ -604,6 +625,29 @@ export interface components {
         DeleteIn: {
             /** Reason */
             reason?: string | null;
+        };
+        /**
+         * DeletedDocumentDetailOut
+         * @description #199 (17 Dec): a deleted document in full: every version, newest first (its content, who, when).
+         */
+        DeletedDocumentDetailOut: {
+            /** Collection */
+            collection: string;
+            /** Key */
+            key: string;
+            /**
+             * Deleted At
+             * Format: date-time
+             */
+            deleted_at: string;
+            /** Deleted By */
+            deleted_by: string | null;
+            /** Deleted By Name */
+            deleted_by_name: string | null;
+            /** Delete Reason */
+            delete_reason: string | null;
+            /** Versions */
+            versions: components["schemas"]["VersionOut"][];
         };
         /** DeletedDocumentOut */
         DeletedDocumentOut: {
@@ -1838,6 +1882,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeletedDocumentOut"][];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleted_document_v1_cms_deleted__collection___key__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                collection: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedDocumentDetailOut"];
                 };
             };
             /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */

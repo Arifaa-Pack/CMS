@@ -15,9 +15,14 @@ the endpoint reference at the end is always the server's real contract.
 npx @stoplight/prism-cli mock docs/handoff/openapi/openapi-cms.json --port 4012
 ```
 
+* Realistic content on a real stack (#259): `powershell -ExecutionPolicy Bypass -File data\load_data.ps1 -Project
+  kxlocal` (macOS / Linux: `pwsh data/load_data.ps1 -Project kxlocal`) publishes the website's whole content (8
+  families, 78 products, the pages, the tour chapters, the clients, the Arabic) on the local stack of
+  `live-test/RUN_FROM_SCRATCH.md` (API `http://localhost:38000`); see `data/README.md`.
+
 ---
 
-> **16 Dec decisions (branch `Debug_Logs`, being built, owner of the screens: Nishath):** clear preview and media
+> **16 Dec decisions (built 16-17 Dec on branch `Debug_Logs`, owner of the screens: Nishath):** clear preview and media
 > errors, the ERP items as draft products the manager publishes (with a warning for products not in the ERP), the
 > deleted items shown to the manager and the MD only: see `FRONTEND_CHANGES_16DEC.md` §3.
 >
@@ -526,6 +531,55 @@ Throw the open draft away (a document that was never published disappears with i
     "delete_reason": "<delete_reason>"
   }
 ]
+```
+
+</details>
+
+**Response 4XX:** `Problem`
+
+---
+
+#### `GET /v1/cms/deleted/{collection}/{key}`
+
+#199 (17 Dec), manager / MD: one deleted document in full: who deleted it, when and why, and every version, newest first (what it said, who saved or published it, when).
+
+**Who:** manager, md
+
+**Parameters**
+
+| Name | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `collection` | path | string | yes |  |
+| `key` | path | string | yes |  |
+
+**Response 200:** `DeletedDocumentDetailOut`
+
+<details><summary>Example response 200</summary>
+
+```json
+{
+  "collection": "<collection>",
+  "key": "<key>",
+  "deleted_at": "2026-12-15T09:00:00+04:00",
+  "deleted_by": "<deleted_by>",
+  "deleted_by_name": "<deleted_by_name>",
+  "delete_reason": "<delete_reason>",
+  "versions": [
+    {
+      "number": 1,
+      "status": "draft",
+      "revision": 1,
+      "data": {},
+      "author": "<author>",
+      "saved_at": "2026-12-15T09:00:00+04:00",
+      "published_at": "2026-12-15T09:00:00+04:00",
+      "published_by": "<published_by>",
+      "note": "<note>",
+      "author_name": "<author_name>",
+      "published_by_name": "<published_by_name>"
+    }
+  ]
+}
 ```
 
 </details>
@@ -1326,6 +1380,20 @@ One published document in one language. `data` follows the collection's schema (
 | `locale` | `en` \| `ar` | yes |  |
 | `revision` | integer | yes |  |
 | `items` | list of `ContentDoc` | yes |  |
+
+### `DeletedDocumentDetailOut`
+
+#199 (17 Dec): a deleted document in full: every version, newest first (its content, who, when).
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `collection` | string | yes |  |
+| `key` | string | yes |  |
+| `deleted_at` | string (date-time) | yes |  |
+| `deleted_by` | string or null | yes |  |
+| `deleted_by_name` | string or null | yes |  |
+| `delete_reason` | string or null | yes |  |
+| `versions` | list of `VersionOut` | yes |  |
 
 ### `DeletedDocumentOut`
 

@@ -3446,6 +3446,8 @@ export interface components {
              * @default false
              */
             buyer_identified: boolean;
+            /** Products */
+            products?: string[];
             contact: components["schemas"]["ContactOut"];
             /** Requirements */
             requirements: components["schemas"]["RequirementOut"][];
@@ -3540,6 +3542,8 @@ export interface components {
              * @default false
              */
             buyer_identified: boolean;
+            /** Products */
+            products?: string[];
         };
         /** DecisionIn */
         DecisionIn: {
@@ -5538,6 +5542,10 @@ export interface components {
              * Format: date-time
              */
             at: string;
+            /** Ref Type */
+            ref_type?: string | null;
+            /** Ref Id */
+            ref_id?: string | null;
         };
         /** TokenOut */
         TokenOut: {

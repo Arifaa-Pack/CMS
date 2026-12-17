@@ -159,6 +159,12 @@ export const CONTENT_ROUTES: [string, RegExp, Handler][] = [
       return new Response(null, { status: 204 });
     })(params, body, query, author)],
   ["GET", /^\/v1\/cms\/deleted$/, () => json(deletedDocs.map(({ info }) => info))],
+  // #199: one deleted document in full: every version, newest first, with its content
+  ["GET", /^\/v1\/cms\/deleted\/([^/]+)\/([^/]+)$/, ([collection, key]) => {
+    const found = deletedDocs.find(({ doc }) => doc.collection === collection && doc.key === decodeURIComponent(key));
+    if (!found) return problem(404, "Not in the deleted list");
+    return json({ ...found.info, versions: [...(found.doc.draft ? [found.doc.draft] : []), ...found.doc.history] });
+  }],
   // Restored as a draft (from the last version's content): publish it to go live again.
   ["POST", /^\/v1\/cms\/deleted\/([^/]+)\/([^/]+)\/restore$/, ([collection, key], _, __, author) => {
     const index = deletedDocs.findIndex(({ doc }) => doc.collection === collection && doc.key === decodeURIComponent(key));

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useCollections, useDocuments } from "@/lib/api/cms";
-import { Button, ErrorState, LoadingState, PageHeader, StatusPill, enterDelay } from "@/components/ui";
+import { Button, ErrorState, LoadingState, PageHeader, SegmentedControl, StatusPill, enterDelay } from "@/components/ui";
 import { INPUT } from "@/components/forms";
 import { formatWhen } from "@/lib/format";
 
@@ -43,6 +43,8 @@ export function CollectionScreen({ collection }: { collection: string }) {
   const { data: collections } = useCollections();
   const { data: documents, error } = useDocuments(collection);
   const [isAdding, setIsAdding] = useState(false);
+  // #173 (16 Dec): the drafts nobody published yet, e.g. the ERP items the CRM sent as new products
+  const [show, setShow] = useState<"ALL" | "NEW">("ALL");
   const info = collections?.find((item) => item.name === collection);
 
   // Site settings and other single types have one document, named after the type.
@@ -55,6 +57,8 @@ export function CollectionScreen({ collection }: { collection: string }) {
   if (!documents || !collections || info?.single) return <LoadingState />;
   if (!info) return <ErrorState message="This content type doesn't exist" />;
   const waiting = documents.filter((document) => document.status !== "published").length;
+  const neverPublished = documents.filter((document) => document.published_version === null);
+  const shown = show === "NEW" ? neverPublished : documents;
 
   return (
     <>
@@ -70,9 +74,17 @@ export function CollectionScreen({ collection }: { collection: string }) {
           <NewDocument collection={collection} existing={documents.map((document) => document.key)} />
         </div>
       )}
+      {neverPublished.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <SegmentedControl options={[{ id: "ALL" as const, label: "All" }, { id: "NEW" as const, label: `Never published (${neverPublished.length})` }]} value={show} onChange={setShow} label="Show" />
+          {collection === "products" && (
+            <p className="text-xs text-neutral-500">For-sale ERP items with no website page arrive here as drafts: check and publish them. The CRM&apos;s ERP import lists the published products the ERP does not have.</p>
+          )}
+        </div>
+      )}
       <ul className="animate-enter panel divide-y divide-dashed divide-neutral-200 px-3 py-2">
-        {documents.length === 0 && <li className="px-3 py-8 text-center text-sm text-neutral-400">Nothing here yet</li>}
-        {documents.map((document, index) => (
+        {shown.length === 0 && <li className="px-3 py-8 text-center text-sm text-neutral-400">Nothing here yet</li>}
+        {shown.map((document, index) => (
           <li key={document.key} className="animate-enter" style={enterDelay(index)}>
             <Link href={`/content/${collection}/${document.key}`} className="group flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl px-3 py-3.5 transition-colors hover:bg-black/[0.03]">
               <span className="min-w-0 flex-1 basis-44">
