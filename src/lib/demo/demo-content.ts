@@ -158,6 +158,12 @@ export const CONTENT_ROUTES: [string, RegExp, Handler][] = [
       softDelete(doc, author, body.reason);
       return new Response(null, { status: 204 });
     })(params, body, query, author)],
+  // #199: one deleted document in full: every version, newest first, with its content
+  ["GET", /^\/v1\/cms\/deleted\/([^/]+)\/([^/]+)$/, ([collection, key]) => {
+    const found = deletedDocs.find(({ doc }) => doc.collection === collection && doc.key === decodeURIComponent(key));
+    if (!found) return problem(404, "Not in the deleted list");
+    return json({ ...found.info, versions: [...(found.doc.draft ? [found.doc.draft] : []), ...found.doc.history] });
+  }],
   ["GET", /^\/v1\/cms\/collections\/([^/]+)\/([^/]+)\/versions$/, withDoc((doc) => json([...(doc.draft ? [doc.draft] : []), ...doc.history].map(summary)))],
   ["POST", /^\/v1\/cms\/collections\/([^/]+)\/([^/]+)\/versions\/(\d+)\/restore$/, withDoc((doc, _, number) => {
     const old = doc.history.find((item) => item.number === number);

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useCollections, useDocuments } from "@/lib/api/cms";
-import { Button, ErrorState, LoadingState, PageHeader, StatusPill, enterDelay } from "@/components/ui";
+import { Button, ErrorState, LoadingState, PageHeader, SegmentedControl, StatusPill, enterDelay } from "@/components/ui";
 import { INPUT } from "@/components/forms";
 import { formatWhen } from "@/lib/format";
 
@@ -48,6 +48,8 @@ export function CollectionScreen({ collection }: { collection: string }) {
   const [isAdding, setIsAdding] = useState(false);
   const [search, setSearch] = useState("");
   const [isWaitingOnly, setIsWaitingOnly] = useState(false);
+  // #173 (16 Dec): the drafts nobody published yet, e.g. the ERP items the CRM sent as new products
+  const [show, setShow] = useState<"ALL" | "NEW">("ALL");
   const info = collections?.find((item) => item.name === collection);
 
   // Site settings and other single types have one document, named after the type.
@@ -60,8 +62,12 @@ export function CollectionScreen({ collection }: { collection: string }) {
   if (!documents || !collections || info?.single) return <LoadingState />;
   if (!info) return <ErrorState message="This content type doesn't exist" />;
   const waiting = documents.filter((document) => document.status !== "published").length;
+  const neverPublished = documents.filter((document) => document.published_version === null);
   const needle = search.trim().toLowerCase();
-  const shown = documents.filter((document) => (!isWaitingOnly || document.status !== "published") && (!needle || `${document.title} ${document.key}`.toLowerCase().includes(needle)));
+  // The three narrow the list together: Never published, Waiting (not published as it is), and the search.
+  const shown = (show === "NEW" ? neverPublished : documents).filter(
+    (document) => (!isWaitingOnly || document.status !== "published") && (!needle || `${document.title} ${document.key}`.toLowerCase().includes(needle)),
+  );
 
   return (
     <>
@@ -84,6 +90,14 @@ export function CollectionScreen({ collection }: { collection: string }) {
             <button type="button" aria-pressed={isWaitingOnly} onClick={() => setIsWaitingOnly((only) => !only)} className={`press h-10 rounded-full px-4 text-sm shadow-sm transition-colors ${isWaitingOnly ? "bg-black font-medium text-white" : "glass text-neutral-600 hover:bg-white"}`}>
               Not published only
             </button>
+          )}
+        </div>
+      )}
+      {neverPublished.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <SegmentedControl options={[{ id: "ALL" as const, label: "All" }, { id: "NEW" as const, label: `Never published (${neverPublished.length})` }]} value={show} onChange={setShow} label="Show" />
+          {collection === "products" && (
+            <p className="text-xs text-neutral-500">For-sale ERP items with no website page arrive here as drafts: check and publish them. The CRM&apos;s ERP import lists the published products the ERP does not have.</p>
           )}
         </div>
       )}

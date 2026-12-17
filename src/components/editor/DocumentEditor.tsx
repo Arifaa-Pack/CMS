@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  type DocumentOut, type LocalizedData, authorLabel, discardDraft, isErpDraft, publishDocument, restoreVersion, saveDraft, startPreview, unpublishDocument, useCollections, useDocument, useVersions,
+  type DocumentOut, type LocalizedData, authorLabel, discardDraft, isCrmDraft, isErpDraft, publishDocument, restoreVersion, saveDraft, startPreview, unpublishDocument, useCollections, useDocument, useVersions,
 } from "@/lib/api/cms";
 import { DeleteDocument } from "@/components/editor/DeleteDocument";
 import { showToast } from "@/components/Toaster";
@@ -279,6 +279,8 @@ export function DocumentEditor({ collection, docKey }: { collection: string; doc
           </p>
           {/* 4 Dec: an ERP import in the CRM put the new packing in this draft; the editor checks it and publishes. */}
           {doc?.draft && isErpDraft(doc.draft.author) && <p className="mt-2 inline-block rounded-full bg-black px-3 py-1 text-xs font-medium text-white">New packing from the ERP import: check it and publish</p>}
+          {/* #173 / #205 (16 Dec): a new product from the CRM (an ERP item with no website page, or one the manager added) */}
+          {doc?.draft && !doc.published && isCrmDraft(doc.draft.author) && <p className="mt-2 inline-block rounded-full bg-black px-3 py-1 text-xs font-medium text-white">New product from the CRM catalogue: check it and publish</p>}
         </div>
       </header>
       {/* A fresh form whenever the stored draft or live version changes (after a save, publish or restore). */}

@@ -15,6 +15,8 @@ export type Version = Schemas["VersionOut"];
 export type VersionSummary = Schemas["VersionSummary"];
 export type MediaItem = Schemas["MediaOut"];
 export type DeletedDocument = Schemas["DeletedDocumentOut"];
+/** #199 (17 Dec): a deleted document in full: every version, newest first (its content, who, when). */
+export type DeletedDocumentDetail = Schemas["DeletedDocumentDetailOut"];
 /** Content per language: {"en": {...}, "ar": {...}}. English is complete; Arabic holds what is translated. */
 export type LocalizedData = { en?: Record<string, unknown>; ar?: Record<string, unknown> };
 
@@ -28,10 +30,12 @@ const MEDIA = "cms:media";
 const DELETED = "cms:deleted";
 
 /** CMS-AUTHOR: the name when the backend sends it; a system job in words; a bare id as "a colleague". */
-const SYSTEM_AUTHORS: Record<string, string> = { "system:import-site": "Website import", "system:erp-import": "ERP import" };
+const SYSTEM_AUTHORS: Record<string, string> = { "system:import-site": "Website import", "system:erp-import": "ERP import", "system:product-workbook": "CRM catalogue" };
 export const authorLabel = (id: string | null | undefined, name?: string | null) => name || (id && SYSTEM_AUTHORS[id]) || (id && !/^(user|system):/.test(id) ? id : "a colleague");
 /** 4 Dec: an ERP import in the CRM leaves a product draft with the new packing for the editor to review. */
 export const isErpDraft = (author: string | null | undefined) => author === "system:erp-import";
+/** #173 / #205 (16 Dec): a product the CRM sent (an ERP item with no website page, or one the manager added): a draft to check. */
+export const isCrmDraft = (author: string | null | undefined) => author === "system:product-workbook";
 
 const docPath = (collection: string, key: string) => ({ params: { path: { collection, key } } });
 
@@ -154,6 +158,9 @@ export function deleteDocument(collection: string, key: string, reason: string) 
 
 /** Manager / MD (null skips the call). */
 export const useDeletedDocuments = (canSee: boolean) => useApi(canSee ? DELETED : null, async () => unwrap(await api.GET("/v1/cms/deleted")));
+/** #199: one deleted document in full, loaded when its details open (null skips the call). */
+export const useDeletedDocument = (item: DeletedDocument | null) =>
+  useApi(item ? `${DELETED}:${item.collection}:${item.key}` : null, async () => unwrap(await api.GET("/v1/cms/deleted/{collection}/{key}", docPath(item!.collection, item!.key))));
 
 /** It comes back as a draft: publish it to go live again. */
 export function restoreDocument(item: DeletedDocument) {

@@ -11,7 +11,7 @@ export async function startLogin(email: string, password: string): Promise<Chall
   return unwrap(await api.POST("/v1/auth/login", { body: { email, password } }));
 }
 
-/** Step 2 with the authenticator app: a full session (approvals allowed). */
+/** Step 2 with the authenticator app: a full session (approvals allowed; since 17 Dec, #333, the email code too). */
 export async function verifyAppCode(challenge: Challenge, code: string): Promise<Tokens> {
   return unwrap(await api.POST("/v1/auth/mfa/totp", { body: { challenge_token: challenge.challenge_token, code } }));
 }
