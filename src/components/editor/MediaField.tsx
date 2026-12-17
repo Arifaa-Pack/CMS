@@ -43,10 +43,10 @@ function Picker({ onPick, onClose }: { onPick: (item: MediaItem) => void; onClos
         <p className="text-sm font-semibold">Choose a file</p>
         <div className="flex gap-1">
           <input ref={fileInput} type="file" accept={MEDIA_ACCEPT} hidden onChange={(event) => void upload(event.target.files?.[0])} />
-          <button type="button" onClick={() => fileInput.current?.click()} className="press flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium hover:bg-black/5">
+          <button type="button" onClick={() => fileInput.current?.click()} className="press flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium hover-white">
             <Upload className="size-3.5" /> Upload new
           </button>
-          <button type="button" onClick={onClose} aria-label="Close" className="press grid size-8 place-items-center rounded-full hover:bg-black/5">
+          <button type="button" onClick={onClose} aria-label="Close" className="press grid size-8 place-items-center rounded-full hover-white">
             <X className="size-4" />
           </button>
         </div>
@@ -55,7 +55,7 @@ function Picker({ onPick, onClose }: { onPick: (item: MediaItem) => void; onClos
       <ul className="grid max-h-72 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-5">
         {media?.map((item) => (
           <li key={item.id}>
-            <button type="button" onClick={() => onPick(item)} title={item.filename} className="press flex w-full flex-col items-center gap-1 rounded-2xl p-2 hover:bg-black/5">
+            <button type="button" onClick={() => onPick(item)} title={item.filename} className="press flex w-full flex-col items-center gap-1 rounded-2xl p-2 hover-white">
               <MediaThumb item={item} size="size-20" />
               <span className="w-full truncate text-center text-[11px] text-neutral-500">{item.filename}</span>
             </button>
@@ -83,14 +83,14 @@ export function MediaField({ title, showTitle = true, value, onChange, actions }
           {chosen ? chosen.filename : value?.asset_id ? "File not found" : value?.url ? value.url : "Nothing chosen"}
         </span>
         <div className="flex flex-wrap gap-1">
-          <button type="button" onClick={() => setMode(mode === "PICK" ? "IDLE" : "PICK")} className="press h-8 rounded-full px-3 text-xs font-medium hover:bg-black/5">
+          <button type="button" onClick={() => setMode(mode === "PICK" ? "IDLE" : "PICK")} className="press h-8 rounded-full px-3 text-xs font-medium hover-white">
             {value?.asset_id ? "Change" : "Choose file"}
           </button>
-          <button type="button" onClick={() => setMode(mode === "LINK" ? "IDLE" : "LINK")} className="press flex h-8 items-center gap-1 rounded-full px-3 text-xs font-medium hover:bg-black/5">
+          <button type="button" onClick={() => setMode(mode === "LINK" ? "IDLE" : "LINK")} className="press flex h-8 items-center gap-1 rounded-full px-3 text-xs font-medium hover-white">
             <Link2 className="size-3.5" /> Link
           </button>
           {(value?.asset_id || value?.url) && (
-            <button type="button" onClick={() => (onChange(undefined), setLink(""))} aria-label="Remove" className="press grid size-8 place-items-center rounded-full hover:bg-black/5">
+            <button type="button" onClick={() => (onChange(undefined), setLink(""))} aria-label="Remove" className="press grid size-8 place-items-center rounded-full hover-white">
               <X className="size-3.5" />
             </button>
           )}

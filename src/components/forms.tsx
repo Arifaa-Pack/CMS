@@ -1,8 +1,10 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import { Dropdown } from "@/components/Dropdown";
+import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "react";
 import { Button } from "@/components/ui";
 
 /** Glass pill fields, the same as the rest of the CRM. */
-const FIELD_BASE = "glass w-full px-4 text-sm shadow-sm outline-none transition-all placeholder:text-neutral-400 hover:bg-white/80 focus:bg-white focus:shadow-md";
+/** Input boxes: a light grey fill and a thin grey edge, so they show on the white cards; white with a black edge while typing (usability review, 18 Dec). */
+const FIELD_BASE = "w-full border border-neutral-300 bg-neutral-50 px-4 text-sm outline-none transition-all placeholder:text-neutral-400 hover:border-neutral-400 focus:border-black focus:bg-white focus:ring-2 focus:ring-black/10";
 export const INPUT = `${FIELD_BASE} h-10 rounded-full`;
 export const TEXTAREA = `${FIELD_BASE} resize-y rounded-3xl py-2.5`;
 
@@ -31,16 +33,23 @@ export function TextArea({ label, className, ...props }: { label: string } & Tex
   );
 }
 
-export function Select({ label, className, options, ...props }: { label: string; options: readonly { value: string; label: string }[] } & SelectHTMLAttributes<HTMLSelectElement>) {
+/** A labelled dropdown (the custom one, usability review 18 Dec); `onChange` gets `{ target: { value } }` like a select's event. */
+export function Select({
+  label,
+  className,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  className?: string;
+  options: readonly { value: string; label: string }[];
+  value: string;
+  onChange: (event: { target: { value: string } }) => void;
+}) {
   return (
     <Field label={label} className={className}>
-      <select className={INPUT} {...props}>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      <Dropdown label={label} value={value} options={options} onChange={(next) => onChange({ target: { value: next } })} className={INPUT} />
     </Field>
   );
 }

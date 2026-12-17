@@ -80,7 +80,7 @@ export function MapField({ title, isWordLists, value, onChange }: { title: strin
               <input value={shown} aria-label={key} onChange={(event) => set(key, event.target.value)} className={`${INPUT} ${isColour ? "pr-11" : ""}`} />
               {isColour && <span aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-6 -translate-y-1/2 rounded-full border border-black/10 shadow-inner" style={{ background: shown.trim() }} />}
             </span>
-            <button type="button" onClick={() => remove(key)} aria-label={`Remove ${key}`} className="press grid size-8 place-items-center rounded-full hover:bg-black/5">
+            <button type="button" onClick={() => remove(key)} aria-label={`Remove ${key}`} className="press grid size-8 place-items-center rounded-full hover-white">
               <Trash2 className="size-3.5" />
             </button>
           </div>
@@ -88,7 +88,7 @@ export function MapField({ title, isWordLists, value, onChange }: { title: strin
       })}
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <input value={newKey} onChange={(event) => setNewKey(event.target.value)} onKeyDown={(event) => event.key === "Enter" && (event.preventDefault(), add())} placeholder="New name, e.g. colour_primary" aria-label={`New ${title} name`} className={`${INPUT} max-w-64`} />
-        <button type="button" onClick={add} disabled={!newKey.trim()} className="press flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-neutral-600 hover:bg-black/5 hover:text-black disabled:opacity-40">
+        <button type="button" onClick={add} disabled={!newKey.trim()} className="press flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-neutral-600 hover-white hover:text-black disabled:opacity-40">
           <Plus className="size-3.5" /> Add
         </button>
       </div>

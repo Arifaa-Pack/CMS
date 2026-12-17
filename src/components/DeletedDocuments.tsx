@@ -21,7 +21,7 @@ function DocumentDetails({ item, onClose }: { item: DeletedDocument; onClose: ()
         <p className="text-sm font-semibold">
           {item.key} <span className="font-normal text-neutral-400">· {item.collection}</span>
         </p>
-        <button type="button" onClick={onClose} className="press rounded-full px-3 py-1 text-xs text-neutral-500 hover:bg-black/5 hover:text-black">
+        <button type="button" onClick={onClose} className="press rounded-full px-3 py-1 text-xs text-neutral-500 hover-white hover:text-black">
           Close
         </button>
       </div>

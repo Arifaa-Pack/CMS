@@ -85,9 +85,9 @@ export function CollectionScreen({ collection }: { collection: string }) {
       )}
       {documents.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search title or short name" aria-label="Search title or short name" className={`${INPUT} sm:w-72`} />
+          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search Title Or Short Name" aria-label="Search Title Or Short Name" className={`${INPUT} sm:w-72`} />
           {waiting > 0 && (
-            <button type="button" aria-pressed={isWaitingOnly} onClick={() => setIsWaitingOnly((only) => !only)} className={`press h-10 rounded-full px-4 text-sm shadow-sm transition-colors ${isWaitingOnly ? "bg-black font-medium text-white" : "glass text-neutral-600 hover:bg-white"}`}>
+            <button type="button" aria-pressed={isWaitingOnly} onClick={() => setIsWaitingOnly((only) => !only)} className={`press h-10 rounded-full px-4 text-sm shadow-sm transition-colors ${isWaitingOnly ? "bg-black font-medium text-white" : "glass text-neutral-600 hover-white"}`}>
               Not published only
             </button>
           )}
@@ -106,7 +106,7 @@ export function CollectionScreen({ collection }: { collection: string }) {
         {documents.length > 0 && shown.length === 0 && <li className="px-3 py-8 text-center text-sm text-neutral-400">Nothing matches</li>}
         {shown.map((document, index) => (
           <li key={document.key} className="animate-enter" style={enterDelay(index)}>
-            <Link href={`/content/${collection}/${document.key}`} className="group flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl px-3 py-3.5 transition-colors hover:bg-black/[0.03]">
+            <Link href={`/content/${collection}/${document.key}`} className="group flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl px-3 py-3.5 transition-colors hover:bg-white">
               <span className="min-w-0 flex-1 basis-44">
                 <span className="block truncate text-sm font-medium transition-transform duration-500 group-hover:translate-x-1">{document.title}</span>
                 <span className="block truncate text-xs text-neutral-400">

@@ -64,7 +64,7 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
         </Button>
       )}
       {deleteReason === null ? (
-        <button type="button" onClick={() => setDeleteReason("")} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover:bg-black/5 hover:text-black">
+        <button type="button" onClick={() => setDeleteReason("")} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
           Delete…
         </button>
       ) : (
@@ -116,7 +116,7 @@ export function MediaLibrary() {
         </Button>
       </PageHeader>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search file name" aria-label="Search file name" className={`${INPUT} sm:w-72`} />
+        <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search File Name" aria-label="Search File Name" className={`${INPUT} sm:w-72`} />
         <div className="max-w-full overflow-x-auto">
           <SegmentedControl options={KINDS} value={kind} onChange={setKind} label="File type" />
         </div>

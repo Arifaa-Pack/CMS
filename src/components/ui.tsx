@@ -33,6 +33,7 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
 }
 
 /** Pill-shaped switch between a few options, like English / Arabic. */
+/** Usability review (18 Dec): every tab switch reads the same: 12 px, semibold, CAPITALS, dark grey (black when chosen). */
 export function SegmentedControl<T extends string>({
   options,
   value,
@@ -52,7 +53,7 @@ export function SegmentedControl<T extends string>({
           type="button"
           onClick={() => onChange(option.id)}
           aria-pressed={value === option.id}
-          className={`press flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium ${value === option.id ? "bg-white text-black shadow-sm" : "text-neutral-500 hover:text-black"}`}
+          className={`press flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-wide whitespace-nowrap uppercase ${value === option.id ? "bg-white text-black shadow-sm" : "text-neutral-700 hover:text-black"}`}
         >
           {option.icon && <option.icon className="size-3.5" />} {option.label}
         </button>

@@ -42,8 +42,9 @@ const TITLES: Record<Step["name"], string> = {
   RESET: "Reset password",
 };
 
-const INPUT = "glass h-11 w-full rounded-full px-4 text-sm shadow-sm outline-none transition-all placeholder:text-neutral-400 hover:bg-white/80 focus:bg-white focus:shadow-md";
-const LINK = "press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover:bg-black/5 hover:text-black";
+/** Input boxes: a light grey fill and a thin grey edge, so they show on the white cards; white with a black edge while typing (usability review, 18 Dec). */
+const INPUT = "h-11 w-full rounded-full border border-neutral-300 bg-neutral-50 px-4 text-sm outline-none transition-all placeholder:text-neutral-400 hover:border-neutral-400 focus:border-black focus:bg-white focus:ring-2 focus:ring-black/10";
+const LINK = "press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black";
 
 function Field({ label, ...props }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
@@ -62,7 +63,7 @@ function PasswordField({ label, ...props }: { label: string } & InputHTMLAttribu
       <span className="mb-1.5 block px-1 text-xs text-neutral-500">{label}</span>
       <span className="relative block">
         <input required className={`${INPUT} pr-12`} {...props} type={isShown ? "text" : "password"} />
-        <button type="button" onClick={() => setIsShown((shown) => !shown)} aria-label={isShown ? "Hide password" : "Show password"} className="press absolute inset-y-1 right-1 grid w-9 place-items-center rounded-full text-neutral-500 hover:bg-black/5 hover:text-black">
+        <button type="button" onClick={() => setIsShown((shown) => !shown)} aria-label={isShown ? "Hide password" : "Show password"} className="press absolute inset-y-1 right-1 grid w-9 place-items-center rounded-full text-neutral-500 hover-white hover:text-black">
           {isShown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
         </button>
       </span>
@@ -194,7 +195,7 @@ export function LoginScreen() {
               </button>
             )}
             {step.challenge.methods.includes("email") && (
-              <button type="button" disabled={isBusy} onClick={submit(() => askForEmailCode(step.challenge))} className="press glass h-11 w-full rounded-full text-sm font-medium shadow-sm hover:bg-white disabled:opacity-50">
+              <button type="button" disabled={isBusy} onClick={submit(() => askForEmailCode(step.challenge))} className="press glass h-11 w-full rounded-full text-sm font-medium shadow-sm hover-white disabled:opacity-50">
                 {isBusy ? "Sending…" : "Send code to my email"}
               </button>
             )}

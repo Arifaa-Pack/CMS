@@ -6,6 +6,7 @@ import { INPUT, TEXTAREA } from "@/components/forms";
 import { MapField } from "@/components/editor/MapField";
 import { MediaField } from "@/components/editor/MediaField";
 import { useDocuments } from "@/lib/api/cms";
+import { Dropdown } from "@/components/Dropdown";
 
 /**
  * Draws an edit form from a content type's JSON Schema (GET /v1/cms/collections), so a new field or type on the
@@ -94,16 +95,18 @@ function FamilySelect({ title, required, value, onChange }: { title: string; req
   return (
     <label className="block">
       <Label title={title.replace(/\s*\(key\)/i, "")} required={required} />
-      <select value={current} onChange={(event) => onChange(event.target.value || undefined)} className={INPUT}>
-        <option value="">Not set</option>
-        {/* A key that isn't in the list (or while the list loads) stays selectable, so nothing is lost. */}
-        {current && !isKnown && <option value={current}>{current}</option>}
-        {families?.map((family) => (
-          <option key={family.key} value={family.key}>
-            {family.title}
-          </option>
-        ))}
-      </select>
+      <Dropdown
+        label={title.replace(/\s*\(key\)/i, "")}
+        value={current}
+        options={[
+          { value: "", label: "Not set" },
+          // A key that isn't in the list (or while the list loads) stays selectable, so nothing is lost.
+          ...(current && !isKnown ? [{ value: current, label: current }] : []),
+          ...(families ?? []).map((family) => ({ value: family.key, label: family.title })),
+        ]}
+        onChange={(next) => onChange(next || undefined)}
+        className={INPUT}
+      />
     </label>
   );
 }
@@ -154,14 +157,13 @@ function Field({ name, schema: raw, value, english, required, ctx, onChange }: {
     return (
       <label className="block">
         <Label title={title} required={required} />
-        <select value={String(value ?? "")} onChange={(event) => onChange(event.target.value || undefined)} className={INPUT}>
-          <option value="">Not set</option>
-          {schema.enum.map((option) => (
-            <option key={String(option)} value={String(option)}>
-              {humanize(String(option))}
-            </option>
-          ))}
-        </select>
+        <Dropdown
+          label={title}
+          value={String(value ?? "")}
+          options={[{ value: "", label: "Not set" }, ...schema.enum.map((option) => ({ value: String(option), label: humanize(String(option)) }))]}
+          onChange={(next) => onChange(next || undefined)}
+          className={INPUT}
+        />
       </label>
     );
   }
@@ -287,13 +289,13 @@ function List({ title, schema, value, english, ctx, onChange }: { title: string;
 
   const controls = (index: number) => (
     <>
-      <button type="button" disabled={index === 0} onClick={() => move(index, index - 1)} aria-label="Move up" className="press grid size-8 place-items-center rounded-full hover:bg-black/5 disabled:opacity-30">
+      <button type="button" disabled={index === 0} onClick={() => move(index, index - 1)} aria-label="Move up" className="press grid size-8 place-items-center rounded-full hover-white disabled:opacity-30">
         <ArrowUp className="size-3.5" />
       </button>
-      <button type="button" disabled={index === count - 1} onClick={() => move(index, index + 1)} aria-label="Move down" className="press grid size-8 place-items-center rounded-full hover:bg-black/5 disabled:opacity-30">
+      <button type="button" disabled={index === count - 1} onClick={() => move(index, index + 1)} aria-label="Move down" className="press grid size-8 place-items-center rounded-full hover-white disabled:opacity-30">
         <ArrowDown className="size-3.5" />
       </button>
-      <button type="button" onClick={() => onChange(items.filter((_, i) => i !== index))} aria-label="Remove" className="press grid size-8 place-items-center rounded-full hover:bg-black/5">
+      <button type="button" onClick={() => onChange(items.filter((_, i) => i !== index))} aria-label="Remove" className="press grid size-8 place-items-center rounded-full hover-white">
         <Trash2 className="size-3.5" />
       </button>
     </>
@@ -329,7 +331,7 @@ function List({ title, schema, value, english, ctx, onChange }: { title: string;
         ),
       )}
       {!followsEnglish && (
-        <button type="button" onClick={() => onChange([...items,isPrimitive ? "" : isMedia(itemSchema) ? null : {}])} className="press flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-neutral-600 hover:bg-black/5 hover:text-black">
+        <button type="button" onClick={() => onChange([...items,isPrimitive ? "" : isMedia(itemSchema) ? null : {}])} className="press flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-neutral-600 hover-white hover:text-black">
           <Plus className="size-3.5" /> Add {(itemSchema.title || "item").toLowerCase()}
         </button>
       )}

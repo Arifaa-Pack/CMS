@@ -105,7 +105,7 @@ function Versions({ collection, docKey, hasDraft, onConfirm }: { collection: str
             </span>
           </span>
           {version.status !== "draft" && (
-            <button onClick={() => restore(version.number)} className="press flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium hover:bg-black/5">
+            <button onClick={() => restore(version.number)} className="press flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium hover-white">
               <RotateCcw className="size-3.5" /> Restore into draft
             </button>
           )}

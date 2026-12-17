@@ -35,7 +35,7 @@ function WaitingItems({ collection }: { collection: CollectionInfo }) {
     ?.filter((document) => document.status !== "published")
     .map((document) => (
       <li key={`${collection.name}-${document.key}`}>
-        <Link href={collection.single ? collectionHref(collection) : `/content/${collection.name}/${document.key}`} className="group flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl px-3 py-2.5 transition-colors hover:bg-black/[0.03]">
+        <Link href={collection.single ? collectionHref(collection) : `/content/${collection.name}/${document.key}`} className="group flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl px-3 py-2.5 transition-colors hover-white">
           <span className="min-w-0 flex-1 basis-44">
             <span className="block truncate text-sm font-medium">{document.title}</span>
             <span className="block truncate text-xs text-neutral-500">
