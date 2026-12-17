@@ -3,7 +3,8 @@
 import { ArrowLeft, Eye, History, Languages, RotateCcw, Send, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   type DocumentOut, type LocalizedData, authorLabel, discardDraft, isErpDraft, publishDocument, restoreVersion, saveDraft, startPreview, unpublishDocument, useCollections, useDocument, useVersions,
 } from "@/lib/api/cms";
@@ -21,9 +22,74 @@ const LANGUAGES = [
 const titleOf = (english: Record<string, unknown> | undefined, fallback: string) => String(english?.title ?? english?.name ?? english?.question ?? english?.company_name ?? fallback);
 const statusOf = (doc: DocumentOut) => (doc.draft && doc.published ? "changed" : doc.published ? "published" : "draft");
 
+/** An action that can't be taken back in one click: what it does, and its button. */
+interface Confirmation {
+  text: string;
+  label: string;
+  run: () => Promise<unknown>;
+}
+
+/**
+ * While there are unsaved changes: a click on a link in the CMS is held (caught before Next.js handles it) and the
+ * CMS's own dialog asks first. A reload or closing the tab can only use the browser's box (browsers allow no other).
+ */
+function useLeaveWarning(isChanged: boolean) {
+  const router = useRouter();
+  const [leaveTo, setLeaveTo] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isChanged) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.("a[href]");
+      if (!link || link.getAttribute("target") === "_blank") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setLeaveTo(link.getAttribute("href"));
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    document.addEventListener("click", onClick, true);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [isChanged]);
+  return { leaveTo, stay: () => setLeaveTo(null), leave: () => leaveTo && router.push(leaveTo) };
+}
+
+/** The CMS's own "leave without saving?" dialog, in the middle of the screen (the link may be in the menu). On the page's
+ * body, because an animated parent would otherwise pin a fixed layer to itself. */
+function LeaveDialog({ onLeave, onStay }: { onLeave: () => void; onStay: () => void }) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onStay();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onStay]);
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={onStay}>
+      <div role="alertdialog" aria-modal="true" aria-labelledby="leave-title" className="animate-enter panel w-full max-w-sm p-5" onClick={(event) => event.stopPropagation()}>
+        <h2 id="leave-title" className="text-lg font-medium tracking-tight">Leave without saving?</h2>
+        <p className="mt-1 text-sm text-neutral-500">Your changes will be lost.</p>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button variant="secondary" autoFocus onClick={onStay}>
+            Stay
+          </Button>
+          <Button onClick={onLeave}>Leave</Button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 /** Every version, newest first; an earlier one can be copied into the draft and published again. */
-function Versions({ collection, docKey }: { collection: string; docKey: string }) {
+function Versions({ collection, docKey, hasDraft, onConfirm }: { collection: string; docKey: string; hasDraft: boolean; onConfirm: (confirmation: Confirmation) => void }) {
   const { data: versions } = useVersions(collection, docKey);
+  // Restoring replaces the current draft, so that case asks first.
+  const restore = (number: number) => {
+    const run = () => restoreVersion(collection, docKey, number);
+    if (hasDraft) onConfirm({ text: `Restore version ${number}? It replaces the current draft.`, label: "Yes, restore", run });
+    else void run();
+  };
   if (!versions) return <div className="h-16 animate-pulse rounded-2xl bg-neutral-100" />;
   return (
     <ul className="divide-y divide-dashed divide-neutral-200">
@@ -39,7 +105,7 @@ function Versions({ collection, docKey }: { collection: string; docKey: string }
             </span>
           </span>
           {version.status !== "draft" && (
-            <button onClick={() => void restoreVersion(collection, docKey, version.number)} className="press flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium hover:bg-black/5">
+            <button onClick={() => restore(version.number)} className="press flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium hover:bg-black/5">
               <RotateCcw className="size-3.5" /> Restore into draft
             </button>
           )}
@@ -60,6 +126,7 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
   const [note, setNote] = useState("");
   const [isBusy, setIsBusy] = useState(false);
   const [showVersions, setShowVersions] = useState(false);
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const baseline = JSON.stringify(start ?? { en: {}, ar: {} });
   const isOrderChanged = !isSingle && sortOrder !== (doc?.sort_order ?? 0);
   const isChanged = JSON.stringify(data) !== baseline || isOrderChanged;
@@ -67,6 +134,7 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
   // A draft may be unfinished, but a required English field (marked *) must be filled before it goes live.
   const isBlank = (value: unknown) => value === undefined || value === null || (typeof value === "string" && value.trim() === "") || (Array.isArray(value) && value.length === 0);
   const missing = (schema.required ?? []).filter((field) => isBlank(english[field])).map((field) => schema.properties?.[field]?.title ?? field);
+  const leaveWarning = useLeaveWarning(isChanged);
 
   const busy = async <T,>(work: () => Promise<T>) => {
     setIsBusy(true);
@@ -147,21 +215,35 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
           <History className="size-4" /> Versions
         </Button>
         {doc?.draft && (
-          <Button variant="secondary" disabled={isBusy} onClick={() => void discard()}>
+          <Button variant="secondary" disabled={isBusy} onClick={() => setConfirmation({ text: doc.published ? "Discard the draft? The live version stays on the website." : "Discard the draft? This item has never been published, so its content is lost.", label: "Yes, discard", run: discard })}>
             <Trash2 className="size-4" /> Discard draft
           </Button>
         )}
         {doc?.published && !isSingle && (
-          <Button variant="secondary" disabled={isBusy} onClick={() => void busy(() => unpublishDocument(collection, docKey))}>
+          <Button variant="secondary" disabled={isBusy} onClick={() => setConfirmation({ text: "Take it off the website? Visitors stop seeing it about a minute later; you can publish it again.", label: "Yes, take it off", run: () => busy(() => unpublishDocument(collection, docKey)) })}>
             <Undo2 className="size-4" /> Take off the website
           </Button>
         )}
         {!isNew && !isSingle && <DeleteDocument collection={collection} docKey={docKey} isLive={Boolean(doc?.published)} />}
       </div>
+      {confirmation && (
+        <div className="animate-enter panel mt-4 flex flex-wrap items-center gap-3 p-4">
+          <p className="text-sm font-medium">{confirmation.text}</p>
+          <div className="ml-auto flex gap-2">
+            <Button disabled={isBusy} onClick={() => void confirmation.run().then(() => setConfirmation(null))}>
+              {confirmation.label}
+            </Button>
+            <Button variant="secondary" onClick={() => setConfirmation(null)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      {leaveWarning.leaveTo && <LeaveDialog onLeave={leaveWarning.leave} onStay={leaveWarning.stay} />}
       {showVersions && (
         <section className="animate-enter panel mt-4 p-5">
           <h2 className="mb-2 text-lg font-medium tracking-tight">Versions</h2>
-          <Versions collection={collection} docKey={docKey} />
+          <Versions collection={collection} docKey={docKey} hasDraft={Boolean(doc?.draft)} onConfirm={setConfirmation} />
         </section>
       )}
     </>
@@ -188,7 +270,7 @@ export function DocumentEditor({ collection, docKey }: { collection: string; doc
               <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-1" /> {info.title}
             </Link>
           )}
-          <h1 className="text-4xl font-light tracking-tight break-words md:text-5xl">{info.single ? info.title : titleOf((doc?.draft ?? doc?.published)?.data?.en as Record<string, unknown> | undefined, docKey)}</h1>
+          <h1 className="text-4xl font-light tracking-tight md:text-5xl">{info.single ? info.title : titleOf((doc?.draft ?? doc?.published)?.data?.en as Record<string, unknown> | undefined, docKey)}</h1>
           {!info.single && <p className="mt-1 text-xs text-neutral-400">/content/{collection}/{docKey}</p>}
           <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-neutral-500">
             {isNew ? "New: not saved yet" : doc && <StatusPill status={statusOf(doc)} />}

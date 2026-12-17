@@ -53,7 +53,6 @@ export function Sidebar() {
       ))}
       <p className={`${SECTION} ${showLabel ? "" : "hidden md:block"}`}>Files</p>
       <NavLink href="/media" label="Media library" icon={ImageIcon} isActive={pathname.startsWith("/media")} showLabel={showLabel} onPick={onPick} />
-      {/* 4 Dec: the deleted documents, for the manager and the MD (they restore them). */}
       {canRestore(role) && <NavLink href="/deleted" label="Deleted items" icon={Trash2} isActive={pathname.startsWith("/deleted")} showLabel={showLabel} onPick={onPick} />}
     </>
   );

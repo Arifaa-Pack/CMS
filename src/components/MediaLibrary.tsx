@@ -17,6 +17,15 @@ const KINDS = [
 ] as const;
 type Kind = (typeof KINDS)[number]["id"];
 
+/** "image/jpeg" → "JPEG image", "application/pdf" → "PDF", "model/gltf-binary" → "3D model". */
+function typeLabel(contentType: string): string {
+  const [group, subtype = ""] = contentType.split("/");
+  if (subtype === "pdf") return "PDF";
+  if (group === "model") return "3D model";
+  const format = subtype.replace(/^x-|\+xml$/g, "").toUpperCase();
+  return group === "image" || group === "video" ? `${format} ${group}` : format || contentType;
+}
+
 const sizeOf = (bytes: number) => (bytes >= 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
 /** One file: preview, details and its alt text per language (what the picture shows, for screen readers and search). */
@@ -34,7 +43,8 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
           <p className="truncate text-sm font-medium text-black" title={item.filename}>
             {item.filename}
           </p>
-          <p>{item.content_type}</p>
+          <p>{typeLabel(item.content_type)}</p>
+          {item.content_type.startsWith("image/") && !item.alt.en && <p className="mt-0.5 inline-block rounded-full border border-black px-2 py-0.5 text-[10px] font-medium text-black">No alt text</p>}
           <p>
             {sizeOf(item.size_bytes)}
             {item.width && item.height && ` · ${item.width}×${item.height}`}
@@ -45,6 +55,7 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
         </div>
       </div>
       <VideoPlayer item={item} />
+      <p className="px-1 text-xs text-neutral-500">Alt text: a few words on what the file shows, for search engines and screen readers.</p>
       <input value={altEn} onChange={(event) => setAltEn(event.target.value)} placeholder="Alt text (English)" aria-label="Alt text in English" className={INPUT} />
       <input dir="rtl" value={altAr} onChange={(event) => setAltAr(event.target.value)} placeholder="النص البديل (Arabic)" aria-label="Alt text in Arabic" className={INPUT} />
       {isChanged && (
@@ -80,6 +91,9 @@ export function MediaLibrary() {
   const { data: media, error } = useMedia(kind === "all" ? undefined : kind);
   const fileInput = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [search, setSearch] = useState("");
+  const needle = search.trim().toLowerCase();
+  const shown = media?.filter((item) => !needle || item.filename.toLowerCase().includes(needle)) ?? [];
   const { role } = useSession();
   // The API has no list of deleted files, so the ones deleted here stay restorable until the page is left.
   const [recentlyDeleted, setRecentlyDeleted] = useState<MediaItem[]>([]);
@@ -101,8 +115,11 @@ export function MediaLibrary() {
           <Upload className="size-4" /> {isUploading ? "Uploading…" : "Upload"}
         </Button>
       </PageHeader>
-      <div className="mb-4">
-        <SegmentedControl options={KINDS} value={kind} onChange={setKind} label="File type" />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search file name" aria-label="Search file name" className={`${INPUT} sm:w-72`} />
+        <div className="max-w-full overflow-x-auto">
+          <SegmentedControl options={KINDS} value={kind} onChange={setKind} label="File type" />
+        </div>
       </div>
       {recentlyDeleted.length > 0 && (
         <section className="animate-enter panel mb-4 space-y-2 p-4">
@@ -126,11 +143,11 @@ export function MediaLibrary() {
         <ErrorState message={error.message} />
       ) : !media ? (
         <LoadingState />
-      ) : media.length === 0 ? (
-        <p className="panel py-12 text-center text-sm text-neutral-400">No files yet</p>
+      ) : shown.length === 0 ? (
+        <p className="panel py-12 text-center text-sm text-neutral-400">{media.length === 0 ? "No files yet" : "No file matches your search"}</p>
       ) : (
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {media.map((item, index) => (
+          {shown.map((item, index) => (
             <MediaCard key={item.id} item={item} index={index} onDeleted={(deleted) => setRecentlyDeleted((current) => [deleted, ...current])} />
           ))}
         </ul>

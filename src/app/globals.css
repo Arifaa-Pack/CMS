@@ -185,3 +185,11 @@ body {
   scrollbar-width: thin;
   scrollbar-color: #d4d4d4 transparent;
 }
+
+/* Real data can hold long words with no spaces (emails, web addresses, reference numbers): break them instead of
+   letting them run out of their box or make the page wider than the screen. */
+@layer base {
+  body {
+    overflow-wrap: anywhere;
+  }
+}

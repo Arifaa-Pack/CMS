@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import { MotionPreferences } from "@/components/MotionPreferences";
 import { Toaster } from "@/components/Toaster";
 import "./globals.css";
 
@@ -15,8 +16,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${inter.variable} h-full antialiased`}>
       <body className="min-h-full font-sans">
-        {children}
-        <Toaster />
+        <MotionPreferences>
+          {children}
+          <Toaster />
+        </MotionPreferences>
       </body>
     </html>
   );

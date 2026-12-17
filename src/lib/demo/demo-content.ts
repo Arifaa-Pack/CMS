@@ -146,7 +146,7 @@ export const CONTENT_ROUTES: [string, RegExp, Handler][] = [
     Object.assign(doc, { published: null, updated_at: now() });
     return new Response(null, { status: 204 });
   })],
-  // 4 Dec: discarding a never-published document deletes it softly (it shows in the deleted list).
+  // 4 Dec: discarding a never-published document deletes it softly.
   ["DELETE", /^\/v1\/cms\/collections\/([^/]+)\/([^/]+)\/draft$/, (params, body, query, author) =>
     withDoc((doc) => {
       if (!doc.published && doc.history.length === 0) softDelete(doc, author, "Draft discarded");
@@ -158,18 +158,6 @@ export const CONTENT_ROUTES: [string, RegExp, Handler][] = [
       softDelete(doc, author, body.reason);
       return new Response(null, { status: 204 });
     })(params, body, query, author)],
-  ["GET", /^\/v1\/cms\/deleted$/, () => json(deletedDocs.map(({ info }) => info))],
-  // Restored as a draft (from the last version's content): publish it to go live again.
-  ["POST", /^\/v1\/cms\/deleted\/([^/]+)\/([^/]+)\/restore$/, ([collection, key], _, __, author) => {
-    const index = deletedDocs.findIndex(({ doc }) => doc.collection === collection && doc.key === decodeURIComponent(key));
-    if (index === -1) return problem(404, "Not in the deleted list");
-    const [{ doc }] = deletedDocs.splice(index, 1);
-    const last = doc.draft ?? doc.history[0];
-    if (!doc.draft && last) doc.draft = { ...version(doc.history.length + 1, structuredClone(last.data) as Data, "draft", author), note: "Restored after delete" };
-    doc.updated_at = now();
-    docs.push(doc);
-    return new Response(null, { status: 204 });
-  }],
   ["GET", /^\/v1\/cms\/collections\/([^/]+)\/([^/]+)\/versions$/, withDoc((doc) => json([...(doc.draft ? [doc.draft] : []), ...doc.history].map(summary)))],
   ["POST", /^\/v1\/cms\/collections\/([^/]+)\/([^/]+)\/versions\/(\d+)\/restore$/, withDoc((doc, _, number) => {
     const old = doc.history.find((item) => item.number === number);
@@ -183,6 +171,18 @@ export const CONTENT_ROUTES: [string, RegExp, Handler][] = [
     const prefix = body.locale === "ar" ? "/ar" : "";
     const path = !doc ? "/" : doc.collection === "pages" ? `${prefix}${String(((doc.draft ?? doc.published)?.data as Data | undefined)?.en?.path ?? "/")}` : `${prefix}/${doc.collection}/${doc.key}`;
     return json({ token: crypto.randomUUID(), expires_at: new Date(Date.now() + 30 * 60_000).toISOString(), url: null, path });
+  }],
+  ["GET", /^\/v1\/cms\/deleted$/, () => json(deletedDocs.map(({ info }) => info))],
+  // Restored as a draft (from the last version's content): publish it to go live again.
+  ["POST", /^\/v1\/cms\/deleted\/([^/]+)\/([^/]+)\/restore$/, ([collection, key], _, __, author) => {
+    const index = deletedDocs.findIndex(({ doc }) => doc.collection === collection && doc.key === decodeURIComponent(key));
+    if (index === -1) return problem(404, "Not in the deleted list");
+    const [{ doc }] = deletedDocs.splice(index, 1);
+    const last = doc.draft ?? doc.history[0];
+    if (!doc.draft && last) doc.draft = { ...version(doc.history.length + 1, structuredClone(last.data) as Data, "draft", author), note: "Restored after delete" };
+    doc.updated_at = now();
+    docs.push(doc);
+    return new Response(null, { status: 204 });
   }],
   ["GET", /^\/v1\/cms\/media$/, (_, __, query) => json(media.filter((item) => !query.get("kind") || item.content_type.startsWith(query.get("kind")!)))],
   ["POST", /^\/v1\/cms\/media\/uploads$/, (_, body) => {
