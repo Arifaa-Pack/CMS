@@ -75,7 +75,8 @@ export interface paths {
         put?: never;
         /**
          * Mfa Email Verify
-         * @description Step 2 with the email code: signed in with `mfa=false` (no approvals until TOTP is used).
+         * @description Step 2 with the email code: `mfa=true` like the authenticator (#333, 17 Dec), except the
+         *     break-glass admin; replacing a working authenticator still needs an authenticator sign-in.
          */
         post: operations["mfa_email_verify_v1_auth_mfa_email_verify_post"];
         delete?: never;
@@ -137,6 +138,28 @@ export interface paths {
          * @description The signed-in staff member (name, role, languages, alert channels) for the screen header.
          */
         get: operations["me_v1_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/me/telegram-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Telegram Link
+         * @description #149 (16 Dec): the signed-in staff member's link to the company's Telegram bot (24 hours). Opening
+         *     it and pressing Start once makes CRM notices (approval waiting, special price, pricing needed ...)
+         *     reach their Telegram too. 503 when the bot is not set up.
+         */
+        get: operations["telegram_link_v1_auth_me_telegram_link_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -329,9 +352,54 @@ export interface paths {
         put?: never;
         /**
          * Unlock
-         * @description Admin (MFA): lift a lock-out after too many wrong passwords or codes.
+         * @description Admin (MFA): lift a lock-out after too many wrong passwords or codes (the whole account and every
+         *     PC locked out of it).
          */
         post: operations["unlock_v1_users__user_id__unlock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/{user_id}/lockouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lockouts
+         * @description #274 (16 Dec): the PCs with wrong passwords or codes on this account (locked ones first) and the
+         *     account-wide lock, for the Users screen. `POST /users/{id}/unlock` clears them all.
+         */
+        get: operations["lockouts_v1_users__user_id__lockouts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/{user_id}/one-time-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reissue Password
+         * @description #280 (16 Dec), #334 (17 Dec): a new one-time password for 24 hours (shown once), by the admin, the
+         *     manager or the MD at any time. The person's sessions end; they choose their own password at the next
+         *     sign-in. Nobody issues one for themselves (change password, or Forgot password by email); only the MD
+         *     for the MD; the manager not for the admin account.
+         */
+        post: operations["reissue_password_v1_users__user_id__one_time_password_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -360,6 +428,30 @@ export interface paths {
          *     quotation) and belongs to the salesperson who made it (the manager's goes to the usual assignment).
          */
         post: operations["create_deal_v1_deals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deals/buyers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buyers Board
+         * @description #180 (16 Dec): the board by buyer: one card per buyer (name, company, phone, email, the ✓✓ once
+         *     they confirmed their details, #179) holding their deals, one per product (#115), each with its stage.
+         *     A website visitor not identified yet has `identified` false ("Website visitor (not identified)"); once
+         *     identified, the deal moves under the buyer's card. The same filters as the deals board; `limit` counts
+         *     cards, newest activity first. A salesperson sees only the buyers of their own deals (§3).
+         */
+        get: operations["buyers_board_v1_deals_buyers_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -419,14 +511,19 @@ export interface paths {
         };
         /**
          * Deal Quotes
-         * @description §20.4 quote versions, newest first (the screen compares two side by side).
+         * @description §20.4 quote versions, newest first (the screen compares two side by side). #218 (16 Dec): each with
+         *     its lines, its newest approval (who decided, when, the note) and when and where it was sent.
          */
         get: operations["deal_quotes_v1_deals__deal_id__quotes_get"];
         put?: never;
         /**
          * Request Quote
          * @description Ask the backend to build the quote from the price list (§11.1). The AI never prices; staff approve
-         *     before anything is sent.
+         *     before anything is sent. #206 (16 Dec): when it cannot be priced the 422 names the line and the cause
+         *     (`reason`: line_not_matched, line_no_quantity, priced_by_hand, price_missing, below_moq,
+         *     outside_tiers; `requirement_id`, `sku`), the salesperson can quote it by hand
+         *     (POST /v1/deals/{id}/quotes/manual), and the manager and the MD are warned when the catalogue needs
+         *     updating (no price, or no tier for the quantity).
          */
         post: operations["request_quote_v1_deals__deal_id__quotes_post"];
         delete?: never;
@@ -449,8 +546,8 @@ export interface paths {
          * @description Move the deal to another stage (rules in §5). A stage needs what it stands for, whoever moves it
          *     (WP-E28): QUALIFIED the product and one channel (422 `needs_qualified` with `fields`), QUOTATION a
          *     drafted quote (`needs_quote_waiting`), NEGOTIATION a quote sent to the buyer (`needs_quote_issued`),
-         *     READY_TO_CLOSE the final quote approved (`needs_final_quote`); LOST needs a reason. PAYMENT and WON
-         *     have their own actions (`POST /payments`, `POST /won`): here 422 `own_action`. The deal page lists
+         *     READY_TO_CLOSE the final quote approved and sent (`needs_final_quote`); LOST needs a reason. WON has
+         *     its own action (`POST /won`, with any advance, #193): here 422 `own_action`. The deal page lists
          *     the moves that will work in `next_stages`. `expected_version` guards against overwriting a newer
          *     change (409).
          */
@@ -788,6 +885,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/deals/{deal_id}/winback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Winback Message
+         * @description #232 (16 Dec): the newest win-back message of a LOST deal (the inbox item `winback` opens it):
+         *     the AI's draft to check, or what was sent or skipped. 404 when the deal never had one.
+         */
+        get: operations["winback_message_v1_deals__deal_id__winback_get"];
+        put?: never;
+        /**
+         * Winback Decide
+         * @description #232: the salesperson sends the win-back message (the AI's draft, or `text` when edited) or skips
+         *     it. It goes through the outbound gate like a follow-up (contact hours, the weekly cap, the marketing
+         *     switch), on WhatsApp outside the 24-hour window as the approved win-back template. Refused: 422
+         *     `unapproved_price` (any amount or percentage), `opt_out`, `empty`, `drafting` (the AI is still writing
+         *     and no `text` was given), `template` (the window is closed and the template is not approved yet),
+         *     `no_address`; 404 when no win-back message waits. Who may write to the buyer: the deal's salesperson,
+         *     the manager, the MD.
+         */
+        post: operations["winback_decide_v1_deals__deal_id__winback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/deals/{deal_id}/call": {
         parameters: {
             query?: never;
@@ -866,8 +994,8 @@ export interface paths {
         put?: never;
         /**
          * Payment
-         * @description §15.1 / D20: the salesperson (human, MFA) confirms the advance; every detail is optional. The deal
-         *     moves to PAYMENT.
+         * @description §15.1 / D20: the salesperson (human, MFA) confirms a payment; every detail is optional. #321 / #193
+         *     (16 Dec): in READY_TO_CLOSE or on a WON deal (a later balance); the stage does not move.
          */
         post: operations["payment_v1_deals__deal_id__payments_post"];
         delete?: never;
@@ -887,7 +1015,8 @@ export interface paths {
         put?: never;
         /**
          * Won
-         * @description §15.2: WON (mandatory) with an optional expected re-order date; the order record is created.
+         * @description §15.2: WON (mandatory) with an optional expected re-order date; the order record is created. #321 /
+         *     #193 (16 Dec): straight from READY_TO_CLOSE; the advance, when given, is recorded first.
          */
         post: operations["won_v1_deals__deal_id__won_post"];
         delete?: never;
@@ -950,7 +1079,8 @@ export interface paths {
         put?: never;
         /**
          * Take Over
-         * @description §3: the MD takes the deal over; the salesperson is read-only until hand-back.
+         * @description §3: the MD (or, #168 16 Dec, the manager) takes the deal over; the salesperson is read-only until
+         *     hand-back.
          */
         post: operations["take_over_v1_deals__deal_id__takeover_post"];
         delete?: never;
@@ -970,7 +1100,8 @@ export interface paths {
         put?: never;
         /**
          * Hand Back
-         * @description End an MD or manager takeover: the salesperson can edit and approve again (§3).
+         * @description End an MD or manager takeover: the salesperson can edit and approve again (§3). The person who took
+         *     it over hands it back, or the MD.
          */
         post: operations["hand_back_v1_deals__deal_id__handback_post"];
         delete?: never;
@@ -1008,7 +1139,8 @@ export interface paths {
         };
         /**
          * Get Version
-         * @description §11.3 quote approval screen: one quote version with its lines, terms, delivery and totals.
+         * @description §11.3 quote approval screen: one quote version with its lines, terms, delivery and totals; #218
+         *     (16 Dec) also its newest approval with who decided, and when and where it was sent.
          */
         get: operations["get_version_v1_quote_versions__version_id__get"];
         put?: never;
@@ -1141,6 +1273,7 @@ export interface paths {
         /**
          * Decide
          * @description Human + MFA only. Whose deal it is, takeover and special price are checked in the service.
+         *     #214: the answer names who decided.
          */
         post: operations["decide_v1_approvals__approval_id__decision_post"];
         delete?: never;
@@ -1376,8 +1509,13 @@ export interface paths {
         put?: never;
         /**
          * Import Price List
-         * @description Body: the .xlsx file (columns sku, min_qty, max_qty, list_price, min_price, currency). All rows are
-         *     validated first; any error saves nothing and returns the row errors (§10).
+         * @description Body: the .xlsx file (columns sku, min_qty, max_qty, list_price, min_price, currency; quantities
+         *     in the item's units). #212 (16 Dec): first `dry_run=true`, the preview, which saves nothing: every
+         *     tier with its old and new price, the bad rows, and the sent quotations the change would make
+         *     outdated. Then the same file without `dry_run` saves it ("Apply"). #210: a file with bad rows answers
+         *     422 `price_list_rows` with every bad row (`errors`: row, field, error) and saves nothing. A price that
+         *     moves more than the setting `pricing.big_change_pct` (30 %) answers 422 `price_list_big_change`
+         *     (`big_changes`) until it is sent with `confirm=true`.
          */
         post: operations["import_price_list_v1_price_list_import_post"];
         delete?: never;
@@ -1525,8 +1663,30 @@ export interface paths {
          * Apply
          * @description Body: the SAME .xlsx file as the preview; `token` from the preview. Saves everything or nothing.
          *     409 when the catalogue changed since the preview (preview again); 422 when the file has errors.
+         *     `file_name` (optional) goes to the import history (#288).
          */
         post: operations["apply_v1_catalogue_workbook_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalogue/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Import History
+         * @description #288 (16 Dec): every ERP import, product workbook upload and price-list upload, newest first: when,
+         *     who, the file name, rows, created, updated, errors and CMS drafts (from the audit log).
+         */
+        get: operations["import_history_v1_catalogue_imports_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1668,86 +1828,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/price-proposals": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Proposals
-         * @description Material price proposals (from the v2 scraper or staff) waiting for the manager's decision.
-         */
-        get: operations["proposals_v1_price_proposals_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/price-proposals/{rate_id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve
-         * @description Manager (MFA): accept a proposed material rate (may be corrected); it becomes the current rate.
-         */
-        post: operations["approve_v1_price_proposals__rate_id__approve_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/price-proposals/{rate_id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reject
-         * @description Manager (MFA): reject a proposed material rate.
-         */
-        post: operations["reject_v1_price_proposals__rate_id__reject_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/materials/freshness": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Freshness
-         * @description How old each material's approved rate is (stale rates block pricing).
-         */
-        get: operations["freshness_v1_materials_freshness_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/settings": {
         parameters: {
             query?: never;
@@ -1860,7 +1940,7 @@ export interface paths {
         /**
          * Summary
          * @description Compact pipeline summary: deals by stage, open pipeline value, approvals pending / overdue, open
-         *     tasks.
+         *     tasks. #207 (16 Dec): the material-rate list only with the v2 cost pricing.
          */
         get: operations["summary_v1_dashboard_summary_get"];
         put?: never;
@@ -1930,14 +2010,36 @@ export interface paths {
         };
         /**
          * Get Level
-         * @description D35 kill switch: the current level and what it stops.
+         * @description D35 kill switch: the current level, what it stops, and (#278) each channel's own switch.
          */
         get: operations["get_level_v1_admin_kill_switch_get"];
         /**
          * Set Level
-         * @description Admin or MD (MFA): set the kill-switch level (off, marketing, calls, text_only, hold); logged.
+         * @description Admin, manager or MD (MFA): set the kill-switch level (off, marketing, calls, text_only, hold);
+         *     logged.
          */
         put: operations["set_level_v1_admin_kill_switch_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/kill-switch/channels/{channel}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Channel
+         * @description #278 (16 Dec): switch one channel off or on, whatever the level: `whatsapp`, `email`, `telegram`,
+         *     `phone` (calls), `web_chat` (the website assistant) or `voice` (website voice). Logged.
+         */
+        put: operations["set_channel_v1_admin_kill_switch_channels__channel__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1974,7 +2076,8 @@ export interface paths {
         };
         /**
          * Contact
-         * @description §20.6 one contact (a salesperson only for contacts of their own deals), with its company.
+         * @description §20.6 one contact (a salesperson only for contacts of their own deals), with its company, the
+         *     ✓✓ (#179) and the expired details (#216 / #297).
          */
         get: operations["contact_v1_contacts__contact_id__get"];
         put?: never;
@@ -1989,10 +2092,34 @@ export interface paths {
         head?: never;
         /**
          * Edit Contact
-         * @description Edit name, designation, company, preferred channel, language, time zone (phone / email change
-         *     through the deal).
+         * @description Edit name, designation, company, preferred channel, language, time zone, and (#216 / #217, 16
+         *     Dec) the phone, email or Telegram id: one that belongs to another buyer gets 409 with the reason
+         *     (use `claim-details`); the old value is kept in the history. A changed detail loses the ✓✓.
          */
         patch: operations["edit_contact_v1_contacts__contact_id__patch"];
+        trace?: never;
+    };
+    "/v1/contacts/{contact_id}/claim-details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Claim Details
+         * @description #297 step 3 (16 Dec): "these details now belong to a new buyer". After talking to the buyer, the
+         *     salesperson (or the manager / MD) moves a phone, email or Telegram id that another buyer holds to this
+         *     buyer: it is marked expired on the other buyer, kept in their history with the note, and their deals
+         *     stay where they are. A detail nobody holds is simply added.
+         */
+        post: operations["claim_details_v1_contacts__contact_id__claim_details_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/companies": {
@@ -2027,7 +2154,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Company
+         * @description #211 (16 Dec): one company, with the list's visibility (a salesperson: the companies of their own
+         *     deals' contacts and those nobody is linked to yet); 404 when unknown, deleted or not visible.
+         */
+        get: operations["company_v1_companies__company_id__get"];
         put?: never;
         post?: never;
         /**
@@ -2057,7 +2189,14 @@ export interface paths {
          */
         get: operations["products_v1_products_get"];
         put?: never;
-        post?: never;
+        /**
+         * Add Product
+         * @description #205 / #213 (16 Dec): the manager or the MD (MFA) adds one product, checked like a row of the
+         *     product workbook; its text goes to the CMS as a draft for the manager to publish (`website`, default
+         *     yes). 409 `product_exists` when the code exists already (an ERP item or any product: edit it instead);
+         *     422 `product_invalid` with every problem (`errors`: field, error). Quotable once it has a price.
+         */
+        post: operations["add_product_v1_products_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2095,7 +2234,9 @@ export interface paths {
         };
         /**
          * Product
-         * @description One product with its specification (from the CMS) and CRM-owned fields.
+         * @description One product with its specification (from the CMS) and CRM-owned fields; #283 (16 Dec): its ERP
+         *     Category and the ERP packing items whose description names its model (the 8342's outer cartons and
+         *     lids; not for sale, staff only).
          */
         get: operations["product_v1_products__product_id__get"];
         put?: never;
@@ -2473,6 +2614,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/deleted/{kind}/{row_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deleted Detail
+         * @description #199 (16 Dec), manager / MD: one deleted record in full (`details`: every field, never a secret),
+         *     who deleted it, when, why, and its whole history (`history`: who changed what, oldest first). 404 when
+         *     it is not deleted.
+         */
+        get: operations["deleted_detail_v1_deleted__kind___row_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/deleted/{kind}/{row_id}/history": {
         parameters: {
             query?: never;
@@ -2482,7 +2645,8 @@ export interface paths {
         };
         /**
          * Deleted History
-         * @description Manager / MD: every delete and restore of one item (from the audit trail).
+         * @description Manager / MD: the item's whole history, oldest first: who changed what, its deletes and restores
+         *     (#199, 16 Dec: before, only the deletes and restores).
          */
         get: operations["deleted_history_v1_deleted__kind___row_id__history_get"];
         put?: never;
@@ -2663,6 +2827,24 @@ export interface components {
             /** Website Drafts */
             website_drafts: number;
         };
+        /**
+         * ApprovalBrief
+         * @description #218 (16 Dec): a version's newest approval on the quotes page, with the name of who decided.
+         */
+        ApprovalBrief: {
+            /** Kind */
+            kind: string;
+            /** Status */
+            status: string;
+            /** Decided By */
+            decided_by?: string | null;
+            /** Decided By Name */
+            decided_by_name?: string | null;
+            /** Decided At */
+            decided_at?: string | null;
+            /** Decision Note */
+            decision_note?: string | null;
+        };
         /** ApprovalOut */
         ApprovalOut: {
             /**
@@ -2701,6 +2883,12 @@ export interface components {
             decided_at: string | null;
             /** Decision Note */
             decision_note: string | null;
+            /** Assigned User Name */
+            assigned_user_name?: string | null;
+            /** Approver Name */
+            approver_name?: string | null;
+            /** Decided By Name */
+            decided_by_name?: string | null;
         };
         /**
          * AvailabilityIn
@@ -2722,6 +2910,42 @@ export interface components {
             iban?: string | null;
             /** Swift */
             swift?: string | null;
+        };
+        /**
+         * BuyerCard
+         * @description #180 (16 Dec): one card of the board by buyer: the buyer and their deals (one per product, #115).
+         *     `identified` False: a website visitor we cannot reach yet ("Website visitor (not identified)").
+         */
+        BuyerCard: {
+            /**
+             * Contact Id
+             * Format: uuid
+             */
+            contact_id: string;
+            /** Name */
+            name: string | null;
+            company?: components["schemas"]["CompanyRef"] | null;
+            /** Phone */
+            phone?: string | null;
+            /** Email */
+            email?: string | null;
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /**
+             * Identified
+             * @default false
+             */
+            identified: boolean;
+            /**
+             * Last Activity At
+             * Format: date-time
+             */
+            last_activity_at: string;
+            /** Deals */
+            deals: components["schemas"]["DealSummary"][];
         };
         /** CallIn */
         CallIn: {
@@ -2909,6 +3133,26 @@ export interface components {
             /** Status */
             status?: ("active" | "disabled") | null;
         };
+        /** ChannelSwitchIn */
+        ChannelSwitchIn: {
+            /** Off */
+            off: boolean;
+        };
+        /**
+         * ClaimDetailsIn
+         * @description #297 step 3: "these details now belong to a new buyer". At least one address, and a note of what
+         *     happened (kept on the old buyer with the expired detail).
+         */
+        ClaimDetailsIn: {
+            /** Phone */
+            phone?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Telegram Chat Id */
+            telegram_chat_id?: string | null;
+            /** Note */
+            note: string;
+        };
         /** CodeIn */
         CodeIn: {
             /** Challenge Token */
@@ -2970,6 +3214,56 @@ export interface components {
              */
             created_at: string;
         };
+        /** ContactDetailRow */
+        ContactDetailRow: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Full Name */
+            full_name: string | null;
+            /** Designation */
+            designation: string | null;
+            /** Company Id */
+            company_id: string | null;
+            /** Phone E164 */
+            phone_e164: string | null;
+            /** Whatsapp E164 */
+            whatsapp_e164: string | null;
+            /** Email */
+            email: string | null;
+            /** Preferred Channel */
+            preferred_channel: string | null;
+            /** Language */
+            language: string;
+            /** Timezone */
+            timezone: string;
+            /** Phone Status */
+            phone_status: string;
+            /** Source */
+            source: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Telegram Chat Id */
+            telegram_chat_id?: string | null;
+            company?: components["schemas"]["CompanyRef"] | null;
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Confirmed At */
+            confirmed_at?: string | null;
+            /**
+             * Expired Details
+             * @default []
+             */
+            expired_details: components["schemas"]["ExpiredDetailOut"][];
+        };
         /** ContactEditIn */
         ContactEditIn: {
             /** Full Name */
@@ -2984,6 +3278,14 @@ export interface components {
             language?: string | null;
             /** Timezone */
             timezone?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Telegram Chat Id */
+            telegram_chat_id?: string | null;
+            /** Note */
+            note?: string | null;
         };
         /** ContactOut */
         ContactOut: {
@@ -3020,6 +3322,13 @@ export interface components {
             company?: components["schemas"]["CompanyRef"] | null;
             /** Telegram Chat Id */
             telegram_chat_id?: string | null;
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Confirmed At */
+            confirmed_at?: string | null;
         };
         /** ContactRow */
         ContactRow: {
@@ -3058,6 +3367,13 @@ export interface components {
             /** Telegram Chat Id */
             telegram_chat_id?: string | null;
             company?: components["schemas"]["CompanyRef"] | null;
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Confirmed At */
+            confirmed_at?: string | null;
         };
         /** DashboardSummary */
         DashboardSummary: {
@@ -3076,7 +3392,7 @@ export interface components {
             /** Ai Paused Deals */
             ai_paused_deals: number;
             /** Materials */
-            materials: components["schemas"]["FreshnessOut"][];
+            materials?: components["schemas"]["FreshnessOut"][] | null;
         };
         /** DealDetail */
         DealDetail: {
@@ -3111,6 +3427,25 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Quotation In Progress
+             * @default false
+             */
+            quotation_in_progress: boolean;
+            /** Contact Id */
+            contact_id?: string | null;
+            /** Buyer Name */
+            buyer_name?: string | null;
+            /**
+             * Buyer Confirmed
+             * @default false
+             */
+            buyer_confirmed: boolean;
+            /**
+             * Buyer Identified
+             * @default false
+             */
+            buyer_identified: boolean;
             contact: components["schemas"]["ContactOut"];
             /** Requirements */
             requirements: components["schemas"]["RequirementOut"][];
@@ -3152,7 +3487,7 @@ export interface components {
          * DealStage
          * @enum {string}
          */
-        DealStage: "NEW" | "QUALIFIED" | "QUOTATION" | "NEGOTIATION" | "READY_TO_CLOSE" | "PAYMENT" | "WON" | "LOST";
+        DealStage: "NEW" | "QUALIFIED" | "QUOTATION" | "NEGOTIATION" | "READY_TO_CLOSE" | "WON" | "LOST";
         /** DealSummary */
         DealSummary: {
             /**
@@ -3186,6 +3521,25 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Quotation In Progress
+             * @default false
+             */
+            quotation_in_progress: boolean;
+            /** Contact Id */
+            contact_id?: string | null;
+            /** Buyer Name */
+            buyer_name?: string | null;
+            /**
+             * Buyer Confirmed
+             * @default false
+             */
+            buyer_confirmed: boolean;
+            /**
+             * Buyer Identified
+             * @default false
+             */
+            buyer_identified: boolean;
         };
         /** DecisionIn */
         DecisionIn: {
@@ -3206,6 +3560,43 @@ export interface components {
         DeleteIn: {
             /** Reason */
             reason?: string | null;
+        };
+        /**
+         * DeletedDetailOut
+         * @description #199 (16 Dec): one deleted record in full: what it was, who deleted it, when, why, and its history.
+         */
+        DeletedDetailOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "deal" | "requirement" | "contact" | "company" | "product" | "task" | "user";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Deleted At
+             * Format: date-time
+             */
+            deleted_at: string;
+            /** Deleted By */
+            deleted_by: string | null;
+            /** Deleted By Name */
+            deleted_by_name: string | null;
+            /** Reason */
+            reason: string | null;
+            /** How */
+            how: string;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+            /** History */
+            history: components["schemas"]["HistoryOut"][];
         };
         /** DeletedOut */
         DeletedOut: {
@@ -3336,6 +3727,26 @@ export interface components {
              * @default 0
              */
             cms_products_updated: number;
+            /**
+             * No Category
+             * @default 0
+             */
+            no_category: number;
+            /**
+             * No Category Rows
+             * @default []
+             */
+            no_category_rows: string[];
+            /**
+             * Cms New Products
+             * @default 0
+             */
+            cms_new_products: number;
+            /**
+             * Website Not In Erp
+             * @default []
+             */
+            website_not_in_erp: string[];
         };
         /** ErpItemOut */
         ErpItemOut: {
@@ -3363,6 +3774,63 @@ export interface components {
             link_manual: boolean;
             /** Stock */
             stock: string | null;
+            /** Category */
+            category?: string | null;
+            /**
+             * Excel
+             * @default {}
+             */
+            excel: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * ExpiredDetailOut
+         * @description #216 / #297: a phone, email or Telegram id taken off this buyer, with the reason staff gave.
+         */
+        ExpiredDetailOut: {
+            /** Kind */
+            kind: string;
+            /** Value */
+            value: string | null;
+            /** Note */
+            note: string;
+            /** New Contact Id */
+            new_contact_id: string | null;
+            /** By User Id */
+            by_user_id: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
+        /**
+         * ExpiringQuoteOut
+         * @description #212: a sent quotation this upload would make outdated. A list-price one expires at once and its
+         *     re-quote is drafted (#131); a negotiated one keeps its own end date (`negotiated`, #130).
+         */
+        ExpiringQuoteOut: {
+            /**
+             * Deal Id
+             * Format: uuid
+             */
+            deal_id: string;
+            /** Deal Number */
+            deal_number: string;
+            /**
+             * Version Id
+             * Format: uuid
+             */
+            version_id: string;
+            /** Version No */
+            version_no: number;
+            /** Changed Lines */
+            changed_lines: string[];
+            /** Direction */
+            direction: string;
+            /** Negotiated */
+            negotiated: boolean;
         };
         /** FieldChangeOut */
         FieldChangeOut: {
@@ -3389,7 +3857,8 @@ export interface components {
         };
         /**
          * FlagOut
-         * @description §20.11 a feature switch as the Settings screen shows it (D14: v2 features stay off in v1).
+         * @description §20.11 a feature switch as the Settings screen shows it (D14: v2 features stay off in v1). #264
+         *     (16 Dec): with what it does and its default.
          */
         FlagOut: {
             /** Key */
@@ -3401,6 +3870,16 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Purpose
+             * @default
+             */
+            purpose: string;
+            /**
+             * Default
+             * @default false
+             */
+            default: boolean;
         };
         /** ForSaleIn */
         ForSaleIn: {
@@ -3461,6 +3940,8 @@ export interface components {
             at: string;
             /** Actor */
             actor: string;
+            /** Actor Name */
+            actor_name?: string | null;
             /** Before */
             before: {
                 [key: string]: unknown;
@@ -3476,6 +3957,61 @@ export interface components {
             saved: number;
             /** Errors */
             errors: components["schemas"]["RowErrorOut"][];
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
+            /** Big Change Pct */
+            big_change_pct?: string | null;
+            /**
+             * Needs Confirm
+             * @default false
+             */
+            needs_confirm: boolean;
+            /**
+             * Tiers
+             * @default []
+             */
+            tiers: components["schemas"]["TierMoveOut"][];
+            /**
+             * Expiring Quotes
+             * @default []
+             */
+            expiring_quotes: components["schemas"]["ExpiringQuoteOut"][];
+        };
+        /**
+         * ImportRunOut
+         * @description #288: one upload in the import history.
+         */
+        ImportRunOut: {
+            /** Kind */
+            kind: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** By */
+            by: string;
+            /** By Name */
+            by_name: string | null;
+            /** File Name */
+            file_name: string | null;
+            /** Rows */
+            rows: number | null;
+            /** Created */
+            created: number | null;
+            /** Updated */
+            updated: number | null;
+            /** Errors */
+            errors: number;
+            /** Cms Drafts */
+            cms_drafts: number | null;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
         };
         /** InboxItemOut */
         InboxItemOut: {
@@ -3501,6 +4037,8 @@ export interface components {
             created_at: string;
             /** Overdue */
             overdue: boolean;
+            /** Title En */
+            title_en?: string | null;
         };
         /** IssueOut */
         IssueOut: {
@@ -3536,6 +4074,13 @@ export interface components {
             voice_stopped: boolean;
             /** All Held */
             all_held: boolean;
+            /**
+             * Channels
+             * @default {}
+             */
+            channels: {
+                [key: string]: boolean;
+            };
         };
         /** LanguageOut */
         LanguageOut: {
@@ -3582,6 +4127,13 @@ export interface components {
             unit_price?: number | string | null;
             /** Quantity */
             quantity?: number | string | null;
+        };
+        /** LockoutsOut */
+        LockoutsOut: {
+            /** Account Locked Until */
+            account_locked_until: string | null;
+            /** Pcs */
+            pcs: components["schemas"]["PcLockoutOut"][];
         };
         /** LoginIn */
         LoginIn: {
@@ -3890,10 +4442,33 @@ export interface components {
             /** Negotiated */
             negotiated: boolean;
         };
+        /**
+         * PackingItemOut
+         * @description #283 (16 Dec): an ERP packing item (not for sale) whose description names the product's model.
+         */
+        PackingItemOut: {
+            /** Sku */
+            sku: string;
+            /** Description */
+            description: string;
+            /** Brand */
+            brand: string | null;
+            /** Packing */
+            packing: string | null;
+            /** Category */
+            category: string | null;
+        };
         /** Page[ApprovalOut] */
         Page_ApprovalOut_: {
             /** Items */
             items: components["schemas"]["ApprovalOut"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** Page[BuyerCard] */
+        Page_BuyerCard_: {
+            /** Items */
+            items: components["schemas"]["BuyerCard"][];
             /** Next Cursor */
             next_cursor?: string | null;
         };
@@ -3925,13 +4500,6 @@ export interface components {
             /** Next Cursor */
             next_cursor?: string | null;
         };
-        /** Page[RateOut] */
-        Page_RateOut_: {
-            /** Items */
-            items: components["schemas"]["RateOut"][];
-            /** Next Cursor */
-            next_cursor?: string | null;
-        };
         /** Page[TimelineOut] */
         Page_TimelineOut_: {
             /** Items */
@@ -3945,6 +4513,19 @@ export interface components {
             current_password: string;
             /** New Password */
             new_password: string;
+        };
+        /**
+         * PasswordIssuedOut
+         * @description #280: a new one-time password, shown once; it works until `expires_at` (24 hours).
+         */
+        PasswordIssuedOut: {
+            /** Temporary Password */
+            temporary_password: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
         };
         /**
          * PaymentIn
@@ -3990,6 +4571,20 @@ export interface components {
             reference: string | null;
             /** Paid On */
             paid_on: string | null;
+        };
+        /**
+         * PcLockoutOut
+         * @description #274: one PC (its IP address) with wrong passwords or codes on the account.
+         */
+        PcLockoutOut: {
+            /** Ip */
+            ip: string;
+            /** Failures */
+            failures: number;
+            /** Locked */
+            locked: boolean;
+            /** Seconds Left */
+            seconds_left: number;
         };
         /** PreviewOut */
         PreviewOut: {
@@ -4077,6 +4672,108 @@ export interface components {
             website_draft: boolean;
         };
         /**
+         * ProductCreateIn
+         * @description #205 (16 Dec): one new product, with the product workbook's columns (the same names and rules).
+         */
+        ProductCreateIn: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Category Code */
+            category_code: string;
+            /** Category Name */
+            category_name?: string | null;
+            /** Unit */
+            unit?: string | null;
+            /** Moq */
+            moq?: number | null;
+            /** Carton Qty */
+            carton_qty?: number | null;
+            /** Units Per Carton */
+            units_per_carton?: number | null;
+            /** Lead Min */
+            lead_min?: number | null;
+            /** Lead Max */
+            lead_max?: number | null;
+            /** Custom Printing */
+            custom_printing?: boolean | null;
+            /** Active */
+            active?: boolean | null;
+            /** Website */
+            website?: boolean | null;
+            /** Shortdescription */
+            shortDescription?: string | null;
+            /** Descriptiontext */
+            descriptionText?: string | null;
+            /** Material */
+            material?: string | null;
+            /** Capacity */
+            capacity?: string | null;
+            /** Dimensions */
+            dimensions?: string | null;
+            /** Thickness */
+            thickness?: string | null;
+            /** Colours */
+            colours?: string | null;
+            /** Lidoptions */
+            lidOptions?: string | null;
+        };
+        /**
+         * ProductDetail
+         * @description One product with its ERP packing items (outer cartons, lids ...; staff only, #283).
+         */
+        ProductDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Sku */
+            sku: string;
+            /** Name */
+            name: string;
+            /** Category Code */
+            category_code: string;
+            /** Unit */
+            unit: string;
+            /** Moq */
+            moq: number | null;
+            /** Carton Qty */
+            carton_qty: number | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Is Quotable */
+            is_quotable: boolean;
+            /** Custom Printing */
+            custom_printing: boolean;
+            /** Default Lead Days Min */
+            default_lead_days_min: number | null;
+            /** Default Lead Days Max */
+            default_lead_days_max: number | null;
+            /** Spec */
+            spec: {
+                [key: string]: unknown;
+            };
+            /** Cms Product Id */
+            cms_product_id: string | null;
+            /** Cms Published */
+            cms_published: boolean;
+            /** Cms Synced At */
+            cms_synced_at: string | null;
+            /** Pieces Per Unit */
+            pieces_per_unit?: number | null;
+            /** Units Per Carton */
+            units_per_carton?: number | null;
+            /** Erp Category */
+            erp_category?: string | null;
+            /**
+             * Packing Items
+             * @default []
+             */
+            packing_items: components["schemas"]["PackingItemOut"][];
+        };
+        /**
          * ProductEditIn
          * @description CRM-owned fields only (D22): the CMS owns the description.
          */
@@ -4085,6 +4782,10 @@ export interface components {
             moq?: number | null;
             /** Carton Qty */
             carton_qty?: number | null;
+            /** Pieces Per Unit */
+            pieces_per_unit?: number | null;
+            /** Units Per Carton */
+            units_per_carton?: number | null;
             /** Unit */
             unit?: string | null;
             /** Is Active */
@@ -4135,6 +4836,10 @@ export interface components {
             cms_published: boolean;
             /** Cms Synced At */
             cms_synced_at: string | null;
+            /** Pieces Per Unit */
+            pieces_per_unit?: number | null;
+            /** Units Per Carton */
+            units_per_carton?: number | null;
         };
         /** PublicKeyOut */
         PublicKeyOut: {
@@ -4175,11 +4880,20 @@ export interface components {
             cover_note?: string | null;
             /** Currency */
             currency?: string | null;
+            /** Freight */
+            freight?: number | string | null;
+            /** Freight Description */
+            freight_description?: string | null;
         };
         /** QuoteLineOut */
         QuoteLineOut: {
             /** Line No */
             line_no: number;
+            /**
+             * Line Type
+             * @default product
+             */
+            line_type: string;
             /** Description */
             description: string;
             /** Quantity */
@@ -4198,6 +4912,12 @@ export interface components {
             cartons?: string | null;
             /** Carton Price */
             carton_price?: string | null;
+            /** Pieces Per Unit */
+            pieces_per_unit?: number | null;
+            /** Units */
+            units?: string | null;
+            /** Unit Pack Price */
+            unit_pack_price?: string | null;
         };
         /**
          * QuoteRefreshIn
@@ -4276,44 +4996,14 @@ export interface components {
              * @default []
              */
             lines: components["schemas"]["QuoteLineOut"][];
-        };
-        /** RateDecisionIn */
-        RateDecisionIn: {
-            /** Rate Per Unit */
-            rate_per_unit?: number | string | null;
-            /** Note */
-            note?: string | null;
-        };
-        /** RateOut */
-        RateOut: {
+            approval?: components["schemas"]["ApprovalBrief"] | null;
+            /** Sent At */
+            sent_at?: string | null;
             /**
-             * Id
-             * Format: uuid
+             * Sent Channels
+             * @default []
              */
-            id: string;
-            /** Material Code */
-            material_code: string;
-            /** Rate Per Unit */
-            rate_per_unit: string;
-            /** Currency */
-            currency: string;
-            /** Source */
-            source: string;
-            /** Source Url */
-            source_url: string | null;
-            /** Change Pct */
-            change_pct: string | null;
-            /** Status */
-            status: string;
-            /**
-             * Proposed At
-             * Format: date-time
-             */
-            proposed_at: string;
-            /** Decided At */
-            decided_at: string | null;
-            /** Note */
-            note: string | null;
+            sent_channels: string[];
         };
         /** ReadIn */
         ReadIn: {
@@ -4374,6 +5064,8 @@ export interface components {
             quantity?: number | string | null;
             /** Unit */
             unit?: string | null;
+            /** Units */
+            units?: number | string | null;
             /** Application */
             application?: string | null;
             /** Delivery Country */
@@ -4382,6 +5074,10 @@ export interface components {
             delivery_city?: string | null;
             /** Needed By */
             needed_by?: string | null;
+            /** Delivery Terms */
+            delivery_terms?: ("collect" | "deliver") | null;
+            /** Units Per Carton */
+            units_per_carton?: number | null;
         };
         /** RequirementOut */
         RequirementOut: {
@@ -4408,6 +5104,8 @@ export interface components {
             delivery_city: string | null;
             /** Needed By */
             needed_by: string | null;
+            /** Delivery Terms */
+            delivery_terms?: string | null;
         };
         /** ResetFinishIn */
         ResetFinishIn: {
@@ -4544,6 +5242,11 @@ export interface components {
             category_codes: string[];
             /** Alert Channels */
             alert_channels: string[];
+            /**
+             * Telegram Linked
+             * @description #149 (16 Dec): the staff member started the bot from the CRM's link: notices reach Telegram.
+             */
+            readonly telegram_linked: boolean;
         };
         /** StageMoveIn */
         StageMoveIn: {
@@ -4658,6 +5361,16 @@ export interface components {
             done_at: string | null;
             /** Done By */
             done_by: string | null;
+        };
+        /**
+         * TelegramLinkOut
+         * @description #149: open this on the phone and press Start once; valid 24 hours.
+         */
+        TelegramLinkOut: {
+            /** Url */
+            url: string;
+            /** Linked */
+            linked: boolean;
         };
         /**
          * TemplateIn
@@ -4776,6 +5489,32 @@ export interface components {
             /** After */
             after: (string | null)[][];
         };
+        /**
+         * TierMoveOut
+         * @description #212 (16 Dec): one uploaded tier against today's price for the same quantity (units).
+         */
+        TierMoveOut: {
+            /** Row */
+            row: number;
+            /** Sku */
+            sku: string;
+            /** Min Qty */
+            min_qty: string;
+            /** Max Qty */
+            max_qty: string | null;
+            /** Old Price */
+            old_price: string | null;
+            /** New Price */
+            new_price: string;
+            /** Old Min Price */
+            old_min_price: string | null;
+            /** New Min Price */
+            new_min_price: string | null;
+            /** Move Pct */
+            move_pct: string | null;
+            /** Big */
+            big: boolean;
+        };
         /** TimelineOut */
         TimelineOut: {
             /** Id */
@@ -4788,6 +5527,8 @@ export interface components {
             direction: string | null;
             /** Summary */
             summary: string;
+            /** Summary En */
+            summary_en?: string | null;
             /** Actor Type */
             actor_type: string;
             /** Actor Id */
@@ -4900,6 +5641,13 @@ export interface components {
             totp_enrolled: boolean;
             /** Locked */
             locked: boolean;
+            /** Temp Password Expires At */
+            temp_password_expires_at?: string | null;
+            /**
+             * Telegram Linked
+             * @description #149 (16 Dec): the staff member started the bot from the CRM's link: notices reach Telegram.
+             */
+            readonly telegram_linked: boolean;
         };
         /** UserCreateIn */
         UserCreateIn: {
@@ -5008,10 +5756,56 @@ export interface components {
             /** Cms Product Id */
             cms_product_id: string | null;
         };
+        /**
+         * WinbackIn
+         * @description #232: the salesperson sends the win-back message (the AI's draft, or `text` when they edited it or
+         *     wrote their own) or skips it. Nothing goes to the buyer without this.
+         */
+        WinbackIn: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "send" | "skip";
+            /** Text */
+            text?: string | null;
+        };
+        /**
+         * WinbackOut
+         * @description #232 (16 Dec): the win-back message of a LOST deal. `status`: drafting (the AI is writing it), ready
+         *     (its draft waits for the salesperson), write (the AI could not write one: write it or skip it), sent,
+         *     skipped. `draft` is the AI's text; `sent` what went to the buyer.
+         */
+        WinbackOut: {
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "drafting" | "ready" | "write" | "sent" | "skipped";
+            /** Channel */
+            channel: ("whatsapp" | "email" | "telegram") | null;
+            /** Draft */
+            draft: string | null;
+            /** Sent */
+            sent: string | null;
+            /** Lost At */
+            lost_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** WonIn */
         WonIn: {
             /** Expected Reorder Date */
             expected_reorder_date?: string | null;
+            advance?: components["schemas"]["PaymentIn"] | null;
         };
         /**
          * CompanyIn
@@ -5400,6 +6194,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffUserOut"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    telegram_link_v1_auth_me_telegram_link_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramLinkOut"];
                 };
             };
             /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
@@ -5900,11 +6735,98 @@ export interface operations {
             };
         };
     };
+    lockouts_v1_users__user_id__lockouts_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LockoutsOut"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    reissue_password_v1_users__user_id__one_time_password_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordIssuedOut"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_deals_v1_deals_get: {
         parameters: {
             query?: {
                 stage?: components["schemas"]["DealStage"] | null;
                 owner_user_id?: string | null;
+                contact_id?: string | null;
                 country?: string | null;
                 product_id?: string | null;
                 sku?: string | null;
@@ -5976,6 +6898,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DealDetail"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    buyers_board_v1_deals_buyers_get: {
+        parameters: {
+            query?: {
+                stage?: components["schemas"]["DealStage"] | null;
+                owner_user_id?: string | null;
+                contact_id?: string | null;
+                country?: string | null;
+                product_id?: string | null;
+                sku?: string | null;
+                min_value_aed?: number | string | null;
+                max_value_aed?: number | string | null;
+                opted_out?: boolean | null;
+                unassigned?: boolean | null;
+                escalated?: boolean | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_BuyerCard_"];
                 };
             };
             /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
@@ -6983,6 +7960,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffMessageOut"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    winback_message_v1_deals__deal_id__winback_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                deal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WinbackOut"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    winback_decide_v1_deals__deal_id__winback_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                deal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WinbackIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WinbackOut"];
                 };
             };
             /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
@@ -8315,7 +9382,11 @@ export interface operations {
     };
     import_price_list_v1_price_list_import_post: {
         parameters: {
-            query?: never;
+            query?: {
+                dry_run?: boolean;
+                confirm?: boolean;
+                file_name?: string | null;
+            };
             header?: {
                 authorization?: string | null;
             };
@@ -8655,6 +9726,8 @@ export interface operations {
         parameters: {
             query: {
                 token: string;
+                /** @description the file's name, for the import history */
+                file_name?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -8694,10 +9767,55 @@ export interface operations {
             };
         };
     };
+    import_history_v1_catalogue_imports_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportRunOut"][];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     import_erp_v1_catalogue_erp_import_post: {
         parameters: {
             query?: {
                 dry_run?: boolean;
+                /** @description the file's name, for the import history */
+                file_name?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -8942,186 +10060,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VariantOut"][];
-                };
-            };
-            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    proposals_v1_price_proposals_get: {
-        parameters: {
-            query?: {
-                status?: "proposed" | "approved" | "rejected" | "superseded";
-                cursor?: string | null;
-                limit?: number;
-            };
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Page_RateOut_"];
-                };
-            };
-            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    approve_v1_price_proposals__rate_id__approve_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                rate_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RateDecisionIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RateOut"];
-                };
-            };
-            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    reject_v1_price_proposals__rate_id__reject_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path: {
-                rate_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RateDecisionIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RateOut"];
-                };
-            };
-            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    freshness_v1_materials_freshness_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                authorization?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FreshnessOut"][];
                 };
             };
             /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
@@ -9661,6 +10599,53 @@ export interface operations {
             };
         };
     };
+    set_channel_v1_admin_kill_switch_channels__channel__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                channel: "whatsapp" | "email" | "telegram" | "phone" | "web_chat" | "voice";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelSwitchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KillSwitchOut"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     contacts_v1_contacts_get: {
         parameters: {
             query?: {
@@ -9725,7 +10710,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ContactRow"];
+                    "application/json": components["schemas"]["ContactDetailRow"];
                 };
             };
             /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
@@ -9819,7 +10804,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ContactRow"];
+                    "application/json": components["schemas"]["ContactDetailRow"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    claim_details_v1_contacts__contact_id__claim_details_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                contact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaimDetailsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactDetailRow"];
                 };
             };
             /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
@@ -9905,6 +10937,49 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyRow"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    company_v1_companies__company_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                company_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10071,6 +11146,51 @@ export interface operations {
             };
         };
     };
+    add_product_v1_products_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductRow"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     unpriced_v1_products_unpriced_get: {
         parameters: {
             query?: never;
@@ -10131,7 +11251,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProductRow"];
+                    "application/json": components["schemas"]["ProductDetail"];
                 };
             };
             /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
@@ -11057,6 +12177,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeletedOut"][];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleted_detail_v1_deleted__kind___row_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                kind: "deal" | "requirement" | "contact" | "company" | "product" | "task" | "user";
+                row_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedDetailOut"];
                 };
             };
             /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */

@@ -31,7 +31,7 @@ function enterDemoMode() {
 
 const staff = (id: number, full_name: string, role: string): StaffUser => ({
   id: `00000000-0000-4000-c000-${String(id).padStart(12, "0")}`, email: `${role.split("_")[0]}@arifapack.com`, full_name, role, phone_e164: null,
-  is_active: true, is_away: false, languages: ["en"], countries: [], category_codes: [], alert_channels: ["in_app"],
+  is_active: true, is_away: false, languages: ["en"], countries: [], category_codes: [], alert_channels: ["in_app"], telegram_linked: false,
 });
 const STAFF = [staff(1, "Aisha Khan", "content_editor"), staff(2, "Admin", "admin"), staff(3, "Suresh Kumar", "manager"), staff(4, "Ravi Shankar", "md"), staff(5, "Divya", "sales")];
 
