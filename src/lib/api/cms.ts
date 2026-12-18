@@ -247,8 +247,21 @@ function imageSizeOf(file: File): Promise<{ width: number | null; height: number
   });
 }
 
+/** PUT straight to storage, reporting how much is sent (a 300 MB video takes a while); the status, or 0 when refused. */
+function putToStorage(url: string, headers: Record<string, string>, file: File, onProgress?: (fraction: number) => void) {
+  return new Promise<number>((resolve) => {
+    const request = new XMLHttpRequest();
+    request.open("PUT", url);
+    for (const [name, value] of Object.entries(headers)) request.setRequestHeader(name, value);
+    request.upload.onprogress = (event) => event.lengthComputable && onProgress?.(event.loaded / event.total);
+    request.onload = () => resolve(request.status);
+    request.onerror = () => resolve(0);
+    request.send(file);
+  });
+}
+
 /** Start the upload (name, type, size, SHA-256), PUT the file to the returned address, then confirm it. */
-export function uploadMedia(file: File, altEn: string) {
+export function uploadMedia(file: File, altEn: string, onProgress?: (fraction: number) => void) {
   const contentType = contentTypeOf(file);
   if (!contentType) {
     showToast("This file type isn't allowed: images (WebP, JPEG, PNG, AVIF, SVG), videos (MP4, WebM), PDF or GLB");
@@ -264,9 +277,9 @@ export function uploadMedia(file: File, altEn: string) {
       const started = unwrap(await api.POST("/v1/cms/media/uploads", { body: { filename: file.name, content_type: contentType, size: file.size, sha256: await sha256Of(file), alt: altEn.trim() ? { en: altEn.trim() } : {} } }));
       if (!started.already_uploaded && started.upload_url) {
         // Straight to storage (R2): a refusal here is the storage's, not the CMS backend's, so say so.
-        const stored = await fetch(started.upload_url, { method: "PUT", headers: started.headers, body: file }).catch(() => null);
-        if (!stored) throw new ApiError(0, "The storage refused the file: it must allow uploads from this site (ask the backend team)");
-        if (!stored.ok) throw new ApiError(stored.status, `The storage refused the file (error ${stored.status}): try again or ask the backend team`);
+        const status = await putToStorage(started.upload_url, started.headers, file, onProgress);
+        if (status === 0) throw new ApiError(0, "The storage refused the file: it must allow uploads from this site (ask the backend team)");
+        if (status < 200 || status >= 300) throw new ApiError(status, `The storage refused the file (error ${status}): try again or ask the backend team`);
       }
       return unwrap(await api.POST("/v1/cms/media/{asset_id}/confirm", { params: { path: { asset_id: started.asset_id } }, body: await imageSizeOf(file) }));
     },

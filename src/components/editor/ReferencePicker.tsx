@@ -17,6 +17,22 @@ function useChoices(target: string) {
   return { options, labelOf };
 }
 
+/** The website address of a page: the home page is "/", any other its key (e.g. /about). */
+const pagePath = (key: string) => (key === "home" ? "/" : `/${key}`);
+
+/** Team review (19 Dec): a link field takes a typed address, or a site page picked from the list. */
+export function LinkInput({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+  const { options } = useChoices("pages");
+  return (
+    <span className="flex flex-wrap gap-2 sm:flex-nowrap">
+      <input value={value} onChange={(event) => onChange(event.target.value)} placeholder="/page or https://…" aria-label={label} className={`${INPUT} min-w-0 flex-1`} />
+      {options.length > 0 && (
+        <Dropdown label={`${label}: site page`} value="" searchable={options.length > 8} options={[{ value: "", label: "Site page" }, ...options.map((option) => ({ value: pagePath(option.value), label: option.label }))]} onChange={(path) => path && onChange(path)} className={`${INPUT} w-auto shrink-0 font-semibold`} />
+      )}
+    </span>
+  );
+}
+
 /** One key. */
 export function ReferenceSelect({ label, target, value, onChange }: { label: string; target: string; value: unknown; onChange: (value: string | undefined) => void }) {
   const { options, labelOf } = useChoices(target);

@@ -10,6 +10,7 @@ import { FormCard, TextInput } from "@/components/forms";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
 import { formatWhen } from "@/lib/format";
+import { useStoredState } from "@/hooks/useRemembered";
 
 /** The one short line under each page's title (hero). */
 const PAGE_LINES: Record<string, string> = {
@@ -35,6 +36,25 @@ const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
   // #173 (16 Dec): the drafts nobody published yet, e.g. the ERP items the CRM sent as new products
   { value: "NEVER", label: "Never published" },
 ];
+
+/** Team review (19 Dec): lists sort by the website's order (default), name, last change or status. */
+type SortBy = "" | "NAME" | "CHANGED" | "STATUS";
+const SORTS: { value: SortBy; label: string }[] = [
+  { value: "", label: "Website order" },
+  { value: "NAME", label: "Name" },
+  { value: "CHANGED", label: "Last changed" },
+  { value: "STATUS", label: "Status" },
+];
+const STATUS_ORDER: Record<string, number> = { draft: 0, changed: 1, published: 2 };
+const sorted = (documents: DocumentSummary[], by: SortBy) => {
+  if (!by) return documents;
+  const compare: Record<Exclude<SortBy, "">, (a: DocumentSummary, b: DocumentSummary) => number> = {
+    NAME: (a, b) => a.title.localeCompare(b.title),
+    CHANGED: (a, b) => b.updated_at.localeCompare(a.updated_at),
+    STATUS: (a, b) => (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9) || a.title.localeCompare(b.title),
+  };
+  return [...documents].sort(compare[by]);
+};
 
 const COLUMNS: Column<DocumentSummary>[] = [
   { label: "Name", cell: (document) => document.title, width: "44%" },
@@ -63,6 +83,7 @@ export function CollectionScreen({ collection }: { collection: string }) {
   const [isAdding, setIsAdding] = useState(false);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("");
+  const [sortBy, setSortBy] = useStoredState<SortBy>(`cms:sort:${collection}`, "");
   // Team review (19 Dec): ticked items, to publish, take off or delete many at once (e.g. the ERP import's new drafts).
   const [chosen, setChosen] = useState<Set<string>>(() => new Set());
   const [isBusy, setIsBusy] = useState(false);
@@ -78,7 +99,7 @@ export function CollectionScreen({ collection }: { collection: string }) {
   if (!documents || !collections || info?.single) return <LoadingState />;
   if (!info) return <ErrorState message="This content type doesn't exist" />;
   const needle = search.trim().toLowerCase();
-  const shown = documents.filter(
+  const shown = sorted(documents, sortBy).filter(
     (document) =>
       (status !== "WAITING" || document.status !== "published") &&
       (status !== "NEVER" || document.published_version === null) &&
@@ -131,6 +152,13 @@ export function CollectionScreen({ collection }: { collection: string }) {
           options={STATUS_FILTERS}
           onChange={(next) => setStatus(next as StatusFilter)}
           className={`glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white ${status ? "text-black" : "text-neutral-600"}`}
+        />
+        <Dropdown
+          label="Sort"
+          value={sortBy}
+          options={SORTS}
+          onChange={(next) => setSortBy(next as SortBy)}
+          className={`glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white ${sortBy ? "text-black" : "text-neutral-600"}`}
         />
       </div>
       {shown.length > 0 && (

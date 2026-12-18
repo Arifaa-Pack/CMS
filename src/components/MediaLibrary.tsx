@@ -10,6 +10,7 @@ import { MediaThumb, VideoPlayer } from "@/components/editor/MediaField";
 import { Button, CAPS_LABEL, ErrorState, LoadingState, PageHeader, enterDelay } from "@/components/ui";
 import { SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
+import { Pagination, usePaging } from "@/components/Pagination";
 
 const KINDS = [
   { value: "all", label: "All files" },
@@ -18,6 +19,15 @@ const KINDS = [
   { value: "application", label: "PDFs and files" },
 ] as const;
 type Kind = (typeof KINDS)[number]["value"];
+
+/** Team review (19 Dec): newest first (the API's order), the largest first, or by name. */
+type SortBy = "" | "SIZE" | "NAME";
+const SORTS: { value: SortBy; label: string }[] = [
+  { value: "", label: "Newest" },
+  { value: "SIZE", label: "Largest" },
+  { value: "NAME", label: "Name" },
+];
+const FILTER = "glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white";
 
 /** "image/jpeg" → "JPEG image", "application/pdf" → "PDF", "model/gltf-binary" → "3D model". */
 function typeLabel(contentType: string): string {
@@ -103,29 +113,49 @@ export function MediaLibrary() {
   const [kind, setKind] = useState<Kind>("all");
   const { data: media, error } = useMedia(kind === "all" ? undefined : kind);
   const fileInput = useRef<HTMLInputElement>(null);
-  const [isUploading, setIsUploading] = useState(false);
+  // The file being sent and how much of it (0–1), for the progress bar.
+  const [uploading, setUploading] = useState<{ name: string; progress: number } | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
   const [search, setSearch] = useState("");
+  const [sortBy, setSortBy] = useState<SortBy>("");
+  const [isMissingAltOnly, setIsMissingAltOnly] = useState(false);
   const needle = search.trim().toLowerCase();
-  const shown = media?.filter((item) => !needle || item.filename.toLowerCase().includes(needle)) ?? [];
+  const filtered = media?.filter((item) => (!needle || item.filename.toLowerCase().includes(needle)) && (!isMissingAltOnly || (item.content_type.startsWith("image/") && !item.alt.en))) ?? [];
+  const shown = sortBy === "SIZE" ? [...filtered].sort((a, b) => b.size_bytes - a.size_bytes) : sortBy === "NAME" ? [...filtered].sort((a, b) => a.filename.localeCompare(b.filename)) : filtered;
+  const paging = usePaging(shown);
   const { role } = useSession();
   // The API has no list of deleted files, so the ones deleted here stay restorable until the page is left.
   const [recentlyDeleted, setRecentlyDeleted] = useState<MediaItem[]>([]);
   const restore = (item: MediaItem) => void restoreMedia(item).then((restored) => restored && setRecentlyDeleted((current) => current.filter((entry) => entry.id !== item.id)));
 
   const upload = async (files: FileList | null) => {
-    if (!files?.length) return;
-    setIsUploading(true);
-    for (const file of Array.from(files)) await uploadMedia(file, "");
-    setIsUploading(false);
+    if (!files?.length || uploading) return;
+    for (const file of Array.from(files)) {
+      setUploading({ name: file.name, progress: 0 });
+      await uploadMedia(file, "", (progress) => setUploading({ name: file.name, progress }));
+    }
+    setUploading(null);
     if (fileInput.current) fileInput.current.value = "";
   };
 
   return (
-    <>
+    // Files dropped anywhere on the page are uploaded (team review, 19 Dec).
+    <div
+      onDragOver={(event) => (event.preventDefault(), setIsDragging(true))}
+      onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setIsDragging(false)}
+      onDrop={(event) => (event.preventDefault(), setIsDragging(false), void upload(event.dataTransfer.files))}
+    >
+      {isDragging && (
+        <div className="pointer-events-none fixed inset-4 z-50 grid place-items-center rounded-[1.75rem] border-2 border-dashed border-black bg-white/80 backdrop-blur">
+          <p className="flex items-center gap-2 text-lg font-medium">
+            <Upload className="size-5" /> Drop to upload
+          </p>
+        </div>
+      )}
       <PageHeader title="Media library" subtitle="Photos, videos and files for the website.">
         <input ref={fileInput} type="file" accept={MEDIA_ACCEPT} multiple hidden onChange={(event) => void upload(event.target.files)} />
-        <Button disabled={isUploading} onClick={() => fileInput.current?.click()}>
-          <Upload className="size-4" /> {isUploading ? "Uploading…" : "Upload"}
+        <Button disabled={Boolean(uploading)} onClick={() => fileInput.current?.click()}>
+          <Upload className="size-4" /> {uploading ? "Uploading…" : "Upload"}
         </Button>
       </PageHeader>
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -135,9 +165,29 @@ export function MediaLibrary() {
           value={kind}
           options={KINDS}
           onChange={(next) => setKind(next as Kind)}
-          className={`glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white ${kind === "all" ? "text-neutral-600" : "text-black"}`}
+          className={`${FILTER} ${kind === "all" ? "text-neutral-600" : "text-black"}`}
         />
+        <Dropdown label="Sort" value={sortBy} options={SORTS} onChange={(next) => setSortBy(next as SortBy)} className={`${FILTER} ${sortBy ? "text-black" : "text-neutral-600"}`} />
+        <button
+          type="button"
+          aria-pressed={isMissingAltOnly}
+          onClick={() => setIsMissingAltOnly((only) => !only)}
+          className={`press h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm transition-colors ${isMissingAltOnly ? "bg-black text-white" : "glass text-neutral-600 hover-white"}`}
+        >
+          Missing alt text
+        </button>
       </div>
+      {uploading && (
+        <div className="animate-enter panel mb-4 space-y-2 p-4" role="status">
+          <p className="flex justify-between gap-3 text-sm font-medium">
+            <span className="truncate">{uploading.name}</span>
+            <span className="shrink-0 tabular-nums">{Math.round(uploading.progress * 100)}%</span>
+          </p>
+          <div className="h-2 overflow-hidden rounded-full bg-black/10">
+            <div className="h-full rounded-full bg-black transition-[width]" style={{ width: `${Math.max(2, uploading.progress * 100)}%` }} />
+          </div>
+        </div>
+      )}
       {recentlyDeleted.length > 0 && (
         <section className="animate-enter panel mb-4 space-y-2 p-4">
           <p className={CAPS_LABEL}>Deleted just now</p>
@@ -167,11 +217,12 @@ export function MediaLibrary() {
         </div>
       ) : (
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {shown.map((item, index) => (
+          {paging.pageItems.map((item, index) => (
             <MediaCard key={item.id} item={item} index={index} onDeleted={(deleted) => setRecentlyDeleted((current) => [deleted, ...current])} />
           ))}
         </ul>
       )}
-    </>
+      <Pagination {...paging} />
+    </div>
   );
 }

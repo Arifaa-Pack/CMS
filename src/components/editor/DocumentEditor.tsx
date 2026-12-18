@@ -1,13 +1,15 @@
 "use client";
 
-import { ArrowLeft, Eye, History, Languages, RotateCcw, Send, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, Eye, History, Languages, Send, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  type DocumentOut, type LocalizedData, authorLabel, discardDraft, isCrmDraft, isErpDraft, publishDocument, restoreVersion, saveDraft, startPreview, unpublishDocument, useCollections, useDocument, useVersions,
+  type DocumentOut, type LocalizedData, authorLabel, discardDraft, isCrmDraft, isErpDraft, publishDocument, saveDraft, startPreview, unpublishDocument, useCollections, useDocument,
 } from "@/lib/api/cms";
 import { DeleteDocument } from "@/components/editor/DeleteDocument";
+import { DuplicateDocument } from "@/components/editor/DuplicateDocument";
+import { type Confirmation, VersionHistory } from "@/components/editor/VersionHistory";
 import { showToast } from "@/components/Toaster";
 import { Button, ErrorState, LoadingState, Section, SegmentedControl, StatusPill } from "@/components/ui";
 import { ConfirmDialog } from "@/components/ConfirmButton";
@@ -26,14 +28,6 @@ const LANGUAGES = [
 /** The name an editor knows a document by (its English title, name or question), else its key. */
 const titleOf = (english: Record<string, unknown> | undefined, fallback: string) => String(english?.title ?? english?.name ?? english?.question ?? english?.company_name ?? fallback);
 const statusOf = (doc: DocumentOut) => (doc.draft && doc.published ? "changed" : doc.published ? "published" : "draft");
-
-/** An action that can't be taken back in one click: what it does, and its button. */
-interface Confirmation {
-  text: string;
-  detail?: string;
-  label: string;
-  run: () => Promise<unknown>;
-}
 
 /**
  * While there are unsaved changes: a click on a link in the CMS is held (caught before Next.js handles it) and the
@@ -60,40 +54,6 @@ function useLeaveWarning(isChanged: boolean) {
     };
   }, [isChanged]);
   return { leaveTo, stay: () => setLeaveTo(null), leave: () => leaveTo && router.push(leaveTo) };
-}
-
-/** Every version, newest first; an earlier one can be copied into the draft and published again. */
-function Versions({ collection, docKey, hasDraft, onConfirm }: { collection: string; docKey: string; hasDraft: boolean; onConfirm: (confirmation: Confirmation) => void }) {
-  const { data: versions } = useVersions(collection, docKey);
-  // Restoring replaces the current draft, so that case asks first.
-  const restore = (number: number) => {
-    const run = () => restoreVersion(collection, docKey, number);
-    if (hasDraft) onConfirm({ text: `Restore version ${number}?`, detail: "It replaces the current draft.", label: "Restore", run });
-    else void run();
-  };
-  if (!versions) return <div className="h-16 animate-pulse rounded-2xl bg-neutral-100" />;
-  return (
-    <ul className="divide-y divide-dashed divide-neutral-200">
-      {versions.map((version) => (
-        <li key={`${version.number}-${version.status}`} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-          <span>
-            <span className="font-medium">Version {version.number}</span> <StatusPill status={version.status} />
-            <span className="block text-xs text-neutral-500">
-              {version.status === "draft"
-                ? `Saved ${formatWhen(version.saved_at)} by ${authorLabel(version.author, version.author_name)}`
-                : `Published ${formatWhen(version.published_at)} by ${version.published_by ? authorLabel(version.published_by, version.published_by_name) : authorLabel(version.author, version.author_name)}`}
-              {version.note && ` · “${version.note}”`}
-            </span>
-          </span>
-          {version.status !== "draft" && (
-            <button onClick={() => restore(version.number)} className="press flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium hover-white">
-              <RotateCcw className="size-3.5" /> Restore into draft
-            </button>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 /** The form for one document, started from its draft (or the live version, or empty for a new one). */
@@ -209,7 +169,7 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
           extra={!isSingle && part.id === MAIN_PART && <TextInput label="Order in lists" type="number" min={0} step={1} value={sortOrder} onChange={(event) => setSortOrder(Number(event.target.value) || 0)} className="max-w-40" />}
         />
       ) : (
-        <PartCards parts={parts} english={english} root={schema} onOpen={(partId) => go(partId)} />
+        <PartCards parts={parts} english={english} arabic={data.ar ?? {}} root={schema} collection={collection} onOpen={(partId) => go(partId)} />
       )}
 
       {isHome && (
@@ -227,6 +187,7 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
             <Undo2 className="size-4" /> Take off the website
           </Button>
         )}
+        {!isNew && !isSingle && <DuplicateDocument collection={collection} data={data} />}
         {!isNew && !isSingle && <DeleteDocument collection={collection} docKey={docKey} isLive={Boolean(doc?.published)} />}
       </div>
       )}
@@ -235,7 +196,7 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
       {isHome && showVersions && (
         <div className="mt-4">
           <Section title="Versions">
-            <Versions collection={collection} docKey={docKey} hasDraft={Boolean(doc?.draft)} onConfirm={setConfirmation} />
+            <VersionHistory collection={collection} docKey={docKey} draft={doc?.draft ?? null} live={doc?.published ?? null} onConfirm={setConfirmation} />
           </Section>
         </div>
       )}

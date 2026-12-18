@@ -4,7 +4,7 @@ import { ArrowDown, ArrowRight, ArrowUp, Languages, Plus, Trash2 } from "lucide-
 import type { ReactNode } from "react";
 import { FormCard } from "@/components/forms";
 import { Button, CAPS_LABEL, SegmentedControl, enterDelay } from "@/components/ui";
-import { Fields, type JsonSchema, type Lang, humanize, isMedia, resolve, typeOf } from "@/components/editor/SchemaForm";
+import { Fields, type JsonSchema, type Lang, hasUntranslated, humanize, isMedia, resolve, typeOf } from "@/components/editor/SchemaForm";
 import { isAdvanced } from "@/components/editor/fieldRules";
 import { canRestore } from "@/config/roles";
 import { useCollections } from "@/lib/api/cms";
@@ -56,8 +56,12 @@ export function itemLabel(item: unknown, itemSchema: JsonSchema, index: number) 
   return label ? String(label) : `${itemSchema.title || "Item"} ${index + 1}`;
 }
 
-/** The parts as cards; a click opens one. A list shows its first items' names under its title. */
-export function PartCards({ parts, english, root, onOpen }: { parts: Part[]; english: Record_; root: JsonSchema; onOpen: (part: string) => void }) {
+/** The parts as cards; a click opens one. A list shows its first items' names under its title; a part with English
+ * text that has no Arabic yet is marked (team review, 19 Dec). */
+export function PartCards({ parts, english, arabic, root, collection, onOpen }: { parts: Part[]; english: Record_; arabic: Record_; root: JsonSchema; collection: string; onOpen: (part: string) => void }) {
+  const { data: collections } = useCollections();
+  const ctx = { root, lang: "ar" as const, collection, collections: collections?.map((entry) => entry.name) };
+  const isArabicMissing = (part: Part) => (part.kind === "fields" ? hasUntranslated(part.schema, english, arabic, ctx) : hasUntranslated(part.schema, english[part.id], arabic[part.id], ctx, part.id));
   const summary = (part: Part) => {
     if (part.kind !== "list") return undefined;
     const items = Array.isArray(english[part.id]) ? (english[part.id] as unknown[]) : [];
@@ -71,6 +75,7 @@ export function PartCards({ parts, english, root, onOpen }: { parts: Part[]; eng
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium">{part.title}</span>
             {summary(part) && <span className="mt-0.5 block truncate text-xs text-neutral-500">{summary(part)}</span>}
+            {isArabicMissing(part) && <span className="mt-1.5 inline-block rounded-full border border-black px-2 py-0.5 text-[10px] font-medium">Arabic missing</span>}
           </span>
           <ArrowRight className="size-4 shrink-0 text-neutral-400 transition-transform duration-500 group-hover:translate-x-1 group-hover:text-black" />
         </button>
