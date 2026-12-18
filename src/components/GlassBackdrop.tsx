@@ -12,7 +12,8 @@ const SHAPES = [
 
 export function GlassBackdrop() {
   return (
-    <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden>
+    // Softened (usability review, 18 Dec), so a glass card over a shape still stands out from the page.
+    <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden opacity-60" aria-hidden>
       {SHAPES.map((shape) => (
         <span key={shape} className={`absolute rounded-full ${shape}`} />
       ))}

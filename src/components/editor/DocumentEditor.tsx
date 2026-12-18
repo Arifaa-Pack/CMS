@@ -2,16 +2,21 @@
 
 import { ArrowLeft, Eye, History, Languages, RotateCcw, Send, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import {
   type DocumentOut, type LocalizedData, authorLabel, discardDraft, isCrmDraft, isErpDraft, publishDocument, restoreVersion, saveDraft, startPreview, unpublishDocument, useCollections, useDocument, useVersions,
 } from "@/lib/api/cms";
 import { DeleteDocument } from "@/components/editor/DeleteDocument";
 import { showToast } from "@/components/Toaster";
-import { Button, ErrorState, LoadingState, SegmentedControl, StatusPill } from "@/components/ui";
-import { Fields, type JsonSchema, type Lang, prune } from "@/components/editor/SchemaForm";
+import { Button, ErrorState, LoadingState, Section, SegmentedControl, StatusPill } from "@/components/ui";
+import { ConfirmDialog } from "@/components/ConfirmButton";
+import { PageTitle } from "@/components/PageTitle";
+import { type JsonSchema, type Lang, formatProblems, prune } from "@/components/editor/SchemaForm";
+import { canRestore } from "@/config/roles";
+import { useSession } from "@/store/session";
+import { MAIN_PART, PartCards, PartForm, openPartOf, partQuery, partsOf } from "@/components/editor/EditorParts";
+import { TextInput } from "@/components/forms";
 import { formatWhen } from "@/lib/format";
 
 const LANGUAGES = [
@@ -25,6 +30,7 @@ const statusOf = (doc: DocumentOut) => (doc.draft && doc.published ? "changed" :
 /** An action that can't be taken back in one click: what it does, and its button. */
 interface Confirmation {
   text: string;
+  detail?: string;
   label: string;
   run: () => Promise<unknown>;
 }
@@ -56,38 +62,13 @@ function useLeaveWarning(isChanged: boolean) {
   return { leaveTo, stay: () => setLeaveTo(null), leave: () => leaveTo && router.push(leaveTo) };
 }
 
-/** The CMS's own "leave without saving?" dialog, in the middle of the screen (the link may be in the menu). On the page's
- * body, because an animated parent would otherwise pin a fixed layer to itself. */
-function LeaveDialog({ onLeave, onStay }: { onLeave: () => void; onStay: () => void }) {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onStay();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onStay]);
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onClick={onStay}>
-      <div role="alertdialog" aria-modal="true" aria-labelledby="leave-title" className="animate-enter panel w-full max-w-sm p-5" onClick={(event) => event.stopPropagation()}>
-        <h2 id="leave-title" className="text-lg font-medium tracking-tight">Leave without saving?</h2>
-        <p className="mt-1 text-sm text-neutral-500">Your changes will be lost.</p>
-        <div className="mt-5 flex justify-end gap-2">
-          <Button variant="secondary" autoFocus onClick={onStay}>
-            Stay
-          </Button>
-          <Button onClick={onLeave}>Leave</Button>
-        </div>
-      </div>
-    </div>,
-    document.body,
-  );
-}
-
 /** Every version, newest first; an earlier one can be copied into the draft and published again. */
 function Versions({ collection, docKey, hasDraft, onConfirm }: { collection: string; docKey: string; hasDraft: boolean; onConfirm: (confirmation: Confirmation) => void }) {
   const { data: versions } = useVersions(collection, docKey);
   // Restoring replaces the current draft, so that case asks first.
   const restore = (number: number) => {
     const run = () => restoreVersion(collection, docKey, number);
-    if (hasDraft) onConfirm({ text: `Restore version ${number}? It replaces the current draft.`, label: "Yes, restore", run });
+    if (hasDraft) onConfirm({ text: `Restore version ${number}?`, detail: "It replaces the current draft.", label: "Restore", run });
     else void run();
   };
   if (!versions) return <div className="h-16 animate-pulse rounded-2xl bg-neutral-100" />;
@@ -134,7 +115,21 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
   // A draft may be unfinished, but a required English field (marked *) must be filled before it goes live.
   const isBlank = (value: unknown) => value === undefined || value === null || (typeof value === "string" && value.trim() === "") || (Array.isArray(value) && value.length === 0);
   const missing = (schema.required ?? []).filter((field) => isBlank(english[field])).map((field) => schema.properties?.[field]?.title ?? field);
+  // Team review (19 Dec): a colour code, path, time or date in the wrong format is fixed before anything is saved.
+  const problems = [...new Set([...formatProblems(schema, data.en, schema), ...formatProblems(schema, data.ar, schema)])];
   const leaveWarning = useLeaveWarning(isChanged);
+  const { role } = useSession();
+  // The document's parts as cards; the address says which part (and item) is open.
+  const pathname = usePathname();
+  const parts = partsOf(schema, collection, canRestore(role));
+  const { part, item } = openPartOf(parts, useSearchParams());
+  const isHome = !part || parts.length === 1;
+  const go = (partId: string | null, index: number | null = null) => router.push(`${pathname}${partQuery(partId, index)}`);
+  const back = () => (item !== null && part ? go(part.id) : parts.length > 1 && go(null));
+  // What the content was when this part opened, so Cancel can put it back.
+  const partKey = `${part?.id ?? ""}:${item ?? ""}`;
+  const [snapshot, setSnapshot] = useState({ key: partKey, data, sortOrder });
+  if (snapshot.key !== partKey) setSnapshot({ key: partKey, data, sortOrder });
 
   const busy = async <T,>(work: () => Promise<T>) => {
     setIsBusy(true);
@@ -174,77 +169,75 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
     </>
   );
 
+  const saveAndBack = () => void busy(save).then((saved) => saved && back());
+  const cancel = () => (setData(snapshot.data), setSortOrder(snapshot.sortOrder), back());
+
   return (
     <>
-      <div className="mb-2 flex items-center gap-2 md:hidden">{extras}</div>
-      {/* Solid backdrop so the form never shows through while it scrolls underneath. */}
-      <div className="animate-enter panel sticky top-2 z-20 mb-5 flex flex-wrap items-center gap-2 rounded-full! p-2">
-        <SegmentedControl options={LANGUAGES} value={lang} onChange={setLang} label="Language" />
-        <span className="flex-1" />
-        {isChanged && <span className="hidden text-xs font-medium text-neutral-500 md:inline">Unsaved changes</span>}
-        <Button variant="secondary" className="max-md:px-4" disabled={!isChanged || isBusy} onClick={() => void busy(save)}>
-          {/* The button's gap already spaces the two words. */}
-          Save<span className="-ml-1 max-md:hidden">draft</span>
-        </Button>
-        <div className="hidden items-center gap-2 md:flex">{extras}</div>
-        <Button className="max-md:px-4" disabled={isBusy || missing.length > 0 || (!isChanged && !doc?.draft)} onClick={() => void publish()}>
-          <Send className="size-4 max-md:hidden" /> Publish
-        </Button>
-      </div>
-      {missing.length > 0 && <p className="mb-3 px-1 text-sm font-medium">Fill in before publishing (English): {missing.join(", ")}</p>}
-
-      <p className="mb-3 px-1 text-xs text-neutral-500">
-        {lang === "ar" ? "Translate the text here. An empty field shows the English text on the Arabic page; codes, numbers and media are shared. " : ""}
-        No prices in content: prices only reach a buyer inside an approved quotation (percentages are fine).
-      </p>
-      <section className="animate-enter panel p-5 md:p-6">
-        {/* The name is the page title above, so the card only holds the list position. */}
-        {!isSingle && (
-          <div className="mb-5 flex justify-end">
-            <label className="flex items-center gap-2 text-xs text-neutral-500">
-              Order in lists
-              <input type="number" min={0} step={1} value={sortOrder} onChange={(event) => setSortOrder(Number(event.target.value) || 0)} className="glass h-9 w-20 rounded-full px-3 text-sm shadow-sm outline-none focus:bg-white" />
-            </label>
+      {isHome && (
+        <>
+          <div className="mb-2 flex items-center gap-2 md:hidden">{extras}</div>
+          {/* Solid backdrop so the page never shows through while it scrolls underneath. */}
+          <div className="animate-enter panel sticky top-2 z-20 mb-5 flex flex-wrap items-center gap-2 rounded-full! p-2">
+            {!part && <SegmentedControl options={LANGUAGES} value={lang} onChange={setLang} label="Language" />}
+            <span className="flex-1" />
+            {isChanged && <span className="hidden text-xs font-medium text-neutral-500 md:inline">Unsaved changes</span>}
+            <div className="hidden items-center gap-2 md:flex">{extras}</div>
+            <Button className="max-md:px-4" disabled={isBusy || missing.length > 0 || problems.length > 0 || (!isChanged && !doc?.draft)} onClick={() => void publish()}>
+              <Send className="size-4 max-md:hidden" /> Publish
+            </Button>
           </div>
-        )}
-        <Fields schema={schema} value={data[lang]} english={english} ctx={{ root: schema, lang, collection }} onChange={(next) => setData((current) => ({ ...current, [lang]: next as Record<string, unknown> }))} />
-      </section>
+          {missing.length > 0 && <p className="mb-3 px-1 text-sm font-medium">Fill in before publishing: {missing.join(", ")}</p>}
+          {problems.length > 0 && <p className="mb-3 px-1 text-sm font-medium">Fix the format: {problems.join(", ")}</p>}
+        </>
+      )}
+      {part ? (
+        <PartForm
+          part={part}
+          item={item}
+          root={schema}
+          collection={collection}
+          lang={lang}
+          onLang={setLang}
+          data={data[lang] ?? {}}
+          english={english}
+          onChange={(next) => setData((current) => ({ ...current, [lang]: next }))}
+          onSave={saveAndBack}
+          onCancel={cancel}
+          onOpenItem={(index) => go(part.id, index)}
+          canSave={isChanged && !isBusy && problems.length === 0}
+          extra={!isSingle && part.id === MAIN_PART && <TextInput label="Order in lists" type="number" min={0} step={1} value={sortOrder} onChange={(event) => setSortOrder(Number(event.target.value) || 0)} className="max-w-40" />}
+        />
+      ) : (
+        <PartCards parts={parts} english={english} root={schema} onOpen={(partId) => go(partId)} />
+      )}
 
+      {isHome && (
       <div className="mt-4 flex flex-wrap gap-2">
         <Button variant="secondary" onClick={() => setShowVersions((open) => !open)} disabled={isNew}>
           <History className="size-4" /> Versions
         </Button>
         {doc?.draft && (
-          <Button variant="secondary" disabled={isBusy} onClick={() => setConfirmation({ text: doc.published ? "Discard the draft? The live version stays on the website." : "Discard the draft? This item has never been published, so its content is lost.", label: "Yes, discard", run: discard })}>
+          <Button variant="secondary" disabled={isBusy} onClick={() => setConfirmation({ text: "Discard the draft?", detail: doc.published ? "The live version stays on the website." : "It was never published, so its content is lost.", label: "Discard", run: discard })}>
             <Trash2 className="size-4" /> Discard draft
           </Button>
         )}
         {doc?.published && !isSingle && (
-          <Button variant="secondary" disabled={isBusy} onClick={() => setConfirmation({ text: "Take it off the website? Visitors stop seeing it about a minute later; you can publish it again.", label: "Yes, take it off", run: () => busy(() => unpublishDocument(collection, docKey)) })}>
+          <Button variant="secondary" disabled={isBusy} onClick={() => setConfirmation({ text: "Take it off the website?", detail: "You can publish it again.", label: "Take off", run: () => busy(() => unpublishDocument(collection, docKey)) })}>
             <Undo2 className="size-4" /> Take off the website
           </Button>
         )}
         {!isNew && !isSingle && <DeleteDocument collection={collection} docKey={docKey} isLive={Boolean(doc?.published)} />}
       </div>
-      {confirmation && (
-        <div className="animate-enter panel mt-4 flex flex-wrap items-center gap-3 p-4">
-          <p className="text-sm font-medium">{confirmation.text}</p>
-          <div className="ml-auto flex gap-2">
-            <Button disabled={isBusy} onClick={() => void confirmation.run().then(() => setConfirmation(null))}>
-              {confirmation.label}
-            </Button>
-            <Button variant="secondary" onClick={() => setConfirmation(null)}>
-              Cancel
-            </Button>
-          </div>
-        </div>
       )}
-      {leaveWarning.leaveTo && <LeaveDialog onLeave={leaveWarning.leave} onStay={leaveWarning.stay} />}
-      {showVersions && (
-        <section className="animate-enter panel mt-4 p-5">
-          <h2 className="mb-2 text-lg font-medium tracking-tight">Versions</h2>
-          <Versions collection={collection} docKey={docKey} hasDraft={Boolean(doc?.draft)} onConfirm={setConfirmation} />
-        </section>
+      {confirmation && <ConfirmDialog question={confirmation.text} detail={confirmation.detail} confirmLabel={confirmation.label} onConfirm={() => void confirmation.run().then(() => setConfirmation(null))} onCancel={() => setConfirmation(null)} />}
+      {leaveWarning.leaveTo && <ConfirmDialog question="Leave without saving?" detail="Your changes will be lost." confirmLabel="Leave" onConfirm={leaveWarning.leave} onCancel={leaveWarning.stay} />}
+      {isHome && showVersions && (
+        <div className="mt-4">
+          <Section title="Versions">
+            <Versions collection={collection} docKey={docKey} hasDraft={Boolean(doc?.draft)} onConfirm={setConfirmation} />
+          </Section>
+        </div>
       )}
     </>
   );
@@ -256,23 +249,32 @@ export function DocumentEditor({ collection, docKey }: { collection: string; doc
   const { data: doc, error } = useDocument(collection, docKey);
   const info = collections?.find((item) => item.name === collection);
   const isNew = error?.status === 404;
+  const pathname = usePathname();
+  const search = useSearchParams();
+  const { role } = useSession();
 
   if (error && !isNew) return <ErrorState message={error.message} />;
   if (!collections || (!doc && !isNew)) return <LoadingState />;
   if (!info) return <ErrorState message="This content type doesn't exist" />;
+  const title = info.single ? info.title : titleOf((doc?.draft ?? doc?.published)?.data?.en as Record<string, unknown> | undefined, docKey);
+  // One step back: an item → its list → the document's cards → the content list.
+  const parts = partsOf(info.json_schema as JsonSchema, collection, canRestore(role));
+  const { part, item } = openPartOf(parts, search);
+  const isPartOpen = part !== null && parts.length > 1;
+  const backHref = isPartOpen ? `${pathname}${partQuery(item !== null ? part.id : null)}` : info.single ? null : `/content/${collection}`;
+  const backLabel = isPartOpen ? (item !== null ? part.title : title) : info.title;
 
   return (
     <>
       <header className="animate-enter mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          {!info.single && (
-            <Link href={`/content/${collection}`} className="group mb-3 inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-black">
-              <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-1" /> {info.title}
+          {backHref && (
+            <Link href={backHref} className="group mb-3 inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-black">
+              <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-1" /> {backLabel}
             </Link>
           )}
-          <h1 className="text-4xl font-light tracking-tight md:text-5xl">{info.single ? info.title : titleOf((doc?.draft ?? doc?.published)?.data?.en as Record<string, unknown> | undefined, docKey)}</h1>
-          {!info.single && <p className="mt-1 text-xs text-neutral-400">/content/{collection}/{docKey}</p>}
-          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-neutral-500">
+          <PageTitle>{title}</PageTitle>
+          <p className="flex flex-wrap items-center gap-2 text-sm text-neutral-500">
             {isNew ? "New: not saved yet" : doc && <StatusPill status={statusOf(doc)} />}
             {doc?.published && <span>{formatWhen(doc.published.published_at)} · version {doc.published.number}</span>}
             {doc?.draft && <span>· draft saved {formatWhen(doc.draft.saved_at)} by {authorLabel(doc.draft.author, doc.draft.author_name)}</span>}

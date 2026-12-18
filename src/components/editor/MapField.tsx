@@ -2,7 +2,7 @@
 
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { INPUT } from "@/components/forms";
+import { FIELD_LABEL, INPUT } from "@/components/forms";
 
 type Map = Record<string, unknown>;
 
@@ -46,8 +46,7 @@ export function MapField({ title, isWordLists, value, onChange }: { title: strin
     const extraCodes = Object.keys(map).filter((code) => !LANGUAGES.some(([known]) => known === code));
     return (
       <fieldset className="space-y-2 rounded-3xl border border-neutral-200 bg-white/40 p-4">
-        <legend className="px-1 text-sm font-semibold">{title}</legend>
-        <p className="px-1 text-xs text-neutral-500">The words visitors use for it, per language. The AI and the website&apos;s search use them.</p>
+        <legend className={`px-1 ${FIELD_LABEL}`}>{title}</legend>
         {[...LANGUAGES, ...extraCodes.map((code): [string, string] => [code, code])].map(([code, name]) => (
           <label key={code} className="grid grid-cols-1 items-center gap-1 sm:grid-cols-[6rem_1fr] sm:gap-3">
             <span className="px-1 text-xs text-neutral-500">{name}</span>
@@ -68,7 +67,7 @@ export function MapField({ title, isWordLists, value, onChange }: { title: strin
   };
   return (
     <fieldset className="space-y-2 rounded-3xl border border-neutral-200 bg-white/40 p-4">
-      <legend className="px-1 text-sm font-semibold">{title}</legend>
+      <legend className={`px-1 ${FIELD_LABEL}`}>{title}</legend>
       {Object.keys(map).length === 0 && <p className="px-1 text-xs text-neutral-400">Nothing set yet</p>}
       {Object.entries(map).map(([key, text]) => {
         const shown = typeof text === "string" ? text : "";

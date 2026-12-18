@@ -78,7 +78,9 @@ export const useDocument = (collection: string, key: string | null) =>
   useApi(key ? docKey(collection, key) : null, async () => unwrap(await api.GET("/v1/cms/collections/{collection}/{key}", docPath(collection, key!))));
 export const useVersions = (collection: string, key: string | null) =>
   useApi(key ? `${docKey(collection, key)}:versions` : null, async () => unwrap(await api.GET("/v1/cms/collections/{collection}/{key}/versions", docPath(collection, key!))));
-export const useMedia = (kind?: "image" | "video" | "application") => useApi(`${MEDIA}:${kind ?? "all"}`, async () => unwrap(await api.GET("/v1/cms/media", { params: { query: { kind } } })));
+/** A file type the library filters by (the API's `kind`). */
+export type MediaKind = "image" | "video" | "application" | "model";
+export const useMedia = (kind?: MediaKind) => useApi(`${MEDIA}:${kind ?? "all"}`, async () => unwrap(await api.GET("/v1/cms/media", { params: { query: { kind } } })));
 
 const afterChange = (collection: string, key: string) => [docsKey(collection), docKey(collection, key)];
 
@@ -154,6 +156,30 @@ export function deleteDocument(collection: string, key: string, reason: string) 
     "Deleted: the manager or the MD can restore it",
     [...afterChange(collection, key), DELETED],
   );
+}
+
+// ---------- Many at once (team review, 19 Dec): the API has no bulk call, so one call per item and one toast ----------
+
+export type BulkAction = "publish" | "unpublish" | "delete";
+const BULK_DONE: Record<BulkAction, string> = { publish: "published", unpublish: "taken off the website", delete: "deleted" };
+
+export async function runOnMany(collection: string, keys: string[], action: BulkAction) {
+  let done = 0;
+  for (const key of keys) {
+    const path = docPath(collection, key);
+    try {
+      if (action === "publish") unwrap(await api.POST("/v1/cms/collections/{collection}/{key}/publish", { ...path, body: { note: null } }));
+      else if (action === "unpublish") unwrap(await api.POST("/v1/cms/collections/{collection}/{key}/unpublish", path));
+      else unwrap(await api.DELETE("/v1/cms/collections/{collection}/{key}", { ...path, body: { reason: null } }));
+      done += 1;
+    } catch {
+      // Refused (e.g. a required field is empty): counted in the toast; opening the item shows why.
+    }
+  }
+  const failed = keys.length - done;
+  showToast(`${done} ${BULK_DONE[action]}${failed ? ` · ${failed} couldn't be: open them to see why` : ""}`);
+  revalidate(docsKey(collection), ...keys.map((key) => docKey(collection, key)), DELETED);
+  return done;
 }
 
 /** Manager / MD (null skips the call). */

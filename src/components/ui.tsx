@@ -1,7 +1,8 @@
 import type { LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
+import { PageTitle } from "@/components/PageTitle";
 
-type ButtonVariant = "primary" | "secondary";
+export type ButtonVariant = "primary" | "secondary";
 
 const BUTTON_STYLES: Record<ButtonVariant, string> = {
   primary: "bg-black text-white shadow-md hover:bg-neutral-800 disabled:bg-neutral-200 disabled:text-neutral-400 disabled:shadow-none",
@@ -11,7 +12,7 @@ const BUTTON_STYLES: Record<ButtonVariant, string> = {
 export function Button({ variant = "primary", className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
   return (
     <button
-      className={`press inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium disabled:cursor-not-allowed ${BUTTON_STYLES[variant]} ${className}`}
+      className={`press inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed ${BUTTON_STYLES[variant]} ${className}`}
       {...props}
     />
   );
@@ -20,15 +21,22 @@ export function Button({ variant = "primary", className = "", ...props }: Button
 /** Stagger index for the `animate-enter` utility. */
 export const enterDelay = (index: number) => ({ "--enter-index": index }) as CSSProperties;
 
+/** Card headings and table headings (usability review, 18 Dec): black, bold capitals, one style everywhere. */
+export const CAPS_LABEL = "text-xs font-bold tracking-wide text-black uppercase";
+
+/** The page's hero, as the CRM's: the title in the top bar, then one row with the short line and the main actions. */
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: string; children?: ReactNode }) {
   return (
-    <header className="animate-enter mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-4xl font-light tracking-tight md:text-5xl">{title}</h1>
-        {subtitle && <p className="mt-2 text-sm text-neutral-500">{subtitle}</p>}
-      </div>
-      {children}
-    </header>
+    <>
+      <PageTitle>{title}</PageTitle>
+      {(subtitle || children) && (
+        // Above the content below, so a menu opened from the header isn't hidden behind it.
+        <header className="animate-enter relative z-20 mb-4 flex flex-wrap items-center justify-between gap-4">
+          <div>{subtitle && <p className="text-sm text-neutral-500">{subtitle}</p>}</div>
+          {children}
+        </header>
+      )}
+    </>
   );
 }
 
@@ -39,23 +47,27 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   label,
+  fill = false,
 }: {
   options: readonly { id: T; label: string; icon?: LucideIcon }[];
   value: T;
   onChange: (value: T) => void;
   label: string;
+  /** The tabs share the whole width equally, each label centred. */
+  fill?: boolean;
 }) {
   return (
-    <div className="flex rounded-full bg-black/5 p-1" role="group" aria-label={label}>
+    // Phone: tabs that don't fit wrap onto a second line instead of hiding; from a tablet up they sit on one line (as the CRM).
+    <div className={`flex max-w-full bg-black/5 ${fill ? "w-full gap-1 overflow-hidden rounded-full p-1.5" : "scroll-thin flex-wrap gap-y-1 rounded-3xl p-1 sm:flex-nowrap sm:overflow-x-auto sm:rounded-full"}`} role="group" aria-label={label}>
       {options.map((option) => (
         <button
           key={option.id}
           type="button"
           onClick={() => onChange(option.id)}
           aria-pressed={value === option.id}
-          className={`press flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-wide whitespace-nowrap uppercase ${value === option.id ? "bg-white text-black shadow-sm" : "text-neutral-700 hover:text-black"}`}
+          className={`press flex items-center gap-1.5 rounded-full px-3.5 py-1.5 ${fill ? "min-w-0 flex-1 basis-0 justify-center" : "shrink-0"} text-xs font-semibold tracking-wide whitespace-nowrap uppercase ${value === option.id ? "bg-white text-black shadow-sm" : "text-neutral-700 hover:text-black"}`}
         >
-          {option.icon && <option.icon className="size-3.5" />} {option.label}
+          {option.icon && <option.icon className="size-3.5 shrink-0" />} <span className="truncate">{option.label}</span>
         </button>
       ))}
     </div>
@@ -71,15 +83,36 @@ export function initialsOf(name: string): string {
     .join("");
 }
 
-export function Section({ title, children, index = 0, action }: { title: string; children: ReactNode; index?: number; action?: ReactNode }) {
+/** A card with a heading in black bold capitals, as the CRM's. */
+export function Section({ title, action, children, index = 0, className = "" }: { title: string; action?: ReactNode; children: ReactNode; index?: number; className?: string }) {
   return (
-    <section className="animate-enter lift panel p-6" style={enterDelay(index)}>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-medium tracking-tight">{title}</h2>
+    <section className={`animate-enter lift panel flex flex-col p-5 ${className}`} style={enterDelay(index)}>
+      <div className="mb-4 flex shrink-0 items-center justify-between gap-3">
+        <h2 className={CAPS_LABEL}>{title}</h2>
         {action}
       </div>
-      {children}
+      <div className="scroll-thin -mx-2 flex min-h-0 flex-1 flex-col px-2">{children}</div>
     </section>
+  );
+}
+
+/**
+ * Label / value pairs as the CRM shows them: one row per fact, the label in black bold capitals, the value beside it,
+ * dashed lines between rows and the white row hover. In a narrow card (or on a phone) the label sits above the value.
+ * Empty values are skipped.
+ */
+export function DetailList({ items }: { items: [label: string, value: ReactNode][] }) {
+  return (
+    <dl className="@container divide-y divide-dashed divide-neutral-200">
+      {items
+        .filter(([, value]) => value !== undefined && value !== null && value !== false && value !== "")
+        .map(([label, value]) => (
+          <div key={label} className="grid min-w-0 grid-cols-1 gap-1 rounded-2xl px-4 py-3 transition-colors hover-white @md:grid-cols-[11rem_1fr] @md:items-center @md:gap-4">
+            <dt className={CAPS_LABEL}>{label}</dt>
+            <dd className="min-w-0 text-sm font-medium wrap-anywhere">{value}</dd>
+          </div>
+        ))}
+    </dl>
   );
 }
 

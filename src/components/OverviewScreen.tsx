@@ -5,21 +5,13 @@ import Link from "next/link";
 import { type CollectionInfo, collectionHref, useCollections, useDocuments } from "@/lib/api/cms";
 import { formatWhen } from "@/lib/format";
 import { useSession } from "@/store/session";
-import { ErrorState, LoadingState, PageHeader, StatusPill, enterDelay } from "@/components/ui";
+import { CAPS_LABEL, ErrorState, LoadingState, PageHeader, StatusPill, enterDelay } from "@/components/ui";
 
-/** One content type: how many documents, and how many wait to be published. Compact, two per row on a phone. */
+/** One content type, as a link. Compact, two per row on a phone. */
 function CollectionCard({ collection, index }: { collection: CollectionInfo; index: number }) {
-  const { data: documents } = useDocuments(collection.name);
-  const waiting = documents?.filter((document) => document.status !== "published").length ?? 0;
   return (
     <Link href={collectionHref(collection)} className="group animate-enter lift panel flex items-center justify-between gap-3 p-4 sm:p-5" style={enterDelay(index)}>
-      <span className="min-w-0">
-        <span className="block text-sm leading-snug font-medium tracking-tight sm:truncate sm:text-base">{collection.title}</span>
-        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500">
-          {documents ? (collection.single ? "One page of settings" : `${documents.length} ${documents.length === 1 ? "item" : "items"}`) : " "}
-          {waiting > 0 && <span className="rounded-full bg-black px-2 py-0.5 text-[11px] font-medium text-white">{waiting} not published</span>}
-        </span>
-      </span>
+      <span className="min-w-0 text-sm leading-snug font-medium sm:truncate">{collection.title}</span>
       <ArrowRight className="hidden size-4 shrink-0 text-neutral-400 transition-transform duration-500 group-hover:translate-x-1 group-hover:text-black sm:block" />
     </Link>
   );
@@ -39,7 +31,7 @@ function WaitingItems({ collection }: { collection: CollectionInfo }) {
           <span className="min-w-0 flex-1 basis-44">
             <span className="block truncate text-sm font-medium">{document.title}</span>
             <span className="block truncate text-xs text-neutral-500">
-              {collection.title} · changed {formatWhen(document.updated_at)}
+              {collection.title} · {formatWhen(document.updated_at)}
             </span>
           </span>
           <StatusPill status={document.status} />
@@ -59,7 +51,7 @@ export function OverviewScreen() {
       {/* "Changes go live about a minute after you publish" is in the bar above, so it isn't repeated here. */}
       <PageHeader title={user ? `Hello, ${user.full_name.split(" ")[0]}` : "Website content"} subtitle="Edit a draft, preview it, then publish." />
       <section className="group animate-enter panel mb-4 p-4 sm:p-5">
-        <h2 className="px-3 pb-2 text-lg font-medium tracking-tight">Waiting to publish</h2>
+        <h2 className={`px-3 pb-3 ${CAPS_LABEL}`}>Waiting to publish</h2>
         <ul className="divide-y divide-dashed divide-neutral-200">
           {collections.map((collection) => (
             <WaitingItems key={collection.name} collection={collection} />

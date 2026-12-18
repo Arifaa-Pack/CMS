@@ -2,11 +2,13 @@
 
 import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { INPUT, TEXTAREA } from "@/components/forms";
+import { FIELD_LABEL, INPUT, TEXTAREA } from "@/components/forms";
 import { MapField } from "@/components/editor/MapField";
-import { MediaField } from "@/components/editor/MediaField";
-import { useDocuments } from "@/lib/api/cms";
+import { MediaField, mediaKindOf } from "@/components/editor/MediaField";
 import { Dropdown } from "@/components/Dropdown";
+import { DatePicker } from "@/components/DatePicker";
+import { ReferenceList, ReferenceSelect } from "@/components/editor/ReferencePicker";
+import { formatError, isAdvanced, referenceOf } from "@/components/editor/fieldRules";
 
 /**
  * Draws an edit form from a content type's JSON Schema (GET /v1/cms/collections), so a new field or type on the
@@ -37,17 +39,21 @@ export type JsonSchema = {
 export type Lang = "en" | "ar";
 type Value = unknown;
 
-interface Ctx {
+export interface Ctx {
   root: JsonSchema;
   lang: Lang;
   /** The content type being edited (some fields get a better picker on one type). */
   collection?: string;
+  /** Every content type's name: a field named after one picks from its items. */
+  collections?: string[];
+  /** Manager / MD: the technical fields show, folded under "Advanced". */
+  canSeeAdvanced?: boolean;
 }
 
 const LONG_TEXT = 200;
 /** A link is one line, however long it may be. */
 const isLink = (name: string, schema: JsonSchema) => /(^|_)(link|url|href)$/.test(name) || schema.format === "uri";
-const humanize = (key: string) => key.replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
+export const humanize = (key: string) => key.replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
 
 /** Follows $ref (to $defs / definitions) and takes the non-null branch of anyOf / oneOf. */
 export function resolve(schema: JsonSchema | undefined, root: JsonSchema): JsonSchema {
@@ -64,9 +70,9 @@ export function resolve(schema: JsonSchema | undefined, root: JsonSchema): JsonS
   return node;
 }
 
-const typeOf = (schema: JsonSchema) => (Array.isArray(schema.type) ? schema.type.find((type) => type !== "null") : schema.type) ?? (schema.properties ? "object" : "string");
+export const typeOf = (schema: JsonSchema) => (Array.isArray(schema.type) ? schema.type.find((type) => type !== "null") : schema.type) ?? (schema.properties ? "object" : "string");
 /** A MediaRef: {asset_id} from the library or {url} for an outside link. */
-const isMedia = (schema: JsonSchema) => typeOf(schema) === "object" && Boolean(schema.properties?.asset_id || schema.properties?.url) && Object.keys(schema.properties ?? {}).length <= 3;
+export const isMedia = (schema: JsonSchema) => typeOf(schema) === "object" && Boolean(schema.properties?.asset_id || schema.properties?.url) && Object.keys(schema.properties ?? {}).length <= 3;
 /** Fields that hold words someone could translate (anything else is shared between languages). */
 const isTranslatable = (schema: JsonSchema, root: JsonSchema): boolean => {
   const node = resolve(schema, root);
@@ -79,35 +85,11 @@ const isTranslatable = (schema: JsonSchema, root: JsonSchema): boolean => {
 
 function Label({ title, required, hint }: { title: string; required?: boolean; hint?: string }) {
   return (
-    <span className="mb-1.5 block px-1 text-xs text-neutral-500">
+    <span className={`mb-1.5 block px-1 ${FIELD_LABEL}`}>
       {title}
       {required && <span className="text-black"> *</span>}
-      {hint && <span className="block text-[11px] text-neutral-400">{hint}</span>}
+      {hint && <span className="block text-[11px] font-normal tracking-normal text-neutral-400 normal-case">{hint}</span>}
     </span>
-  );
-}
-
-/** A product's family, picked from the families that exist instead of typed by hand; the family key is saved as before. */
-function FamilySelect({ title, required, value, onChange }: { title: string; required?: boolean; value: Value; onChange: (value: Value) => void }) {
-  const { data: families } = useDocuments("families");
-  const current = typeof value === "string" ? value : "";
-  const isKnown = families?.some((family) => family.key === current);
-  return (
-    <label className="block">
-      <Label title={title.replace(/\s*\(key\)/i, "")} required={required} />
-      <Dropdown
-        label={title.replace(/\s*\(key\)/i, "")}
-        value={current}
-        options={[
-          { value: "", label: "Not set" },
-          // A key that isn't in the list (or while the list loads) stays selectable, so nothing is lost.
-          ...(current && !isKnown ? [{ value: current, label: current }] : []),
-          ...(families ?? []).map((family) => ({ value: family.key, label: family.title })),
-        ]}
-        onChange={(next) => onChange(next || undefined)}
-        className={INPUT}
-      />
-    </label>
   );
 }
 
@@ -123,9 +105,21 @@ function Field({ name, schema: raw, value, english, required, ctx, onChange }: {
   const title = name === "section_id" ? "Section id" : schema.title || humanize(name);
   const isArabic = ctx.lang === "ar";
   const rtl = isArabic ? "rtl" : undefined;
+  // A section id that was already set is read-only: the website and the AI use it.
+  const [wasSet] = useState(() => typeof value === "string" && value !== "");
 
-  if (name === "family" && ctx.collection === "products" && !isArabic) return <FamilySelect title={title} required={required} value={value} onChange={onChange} />;
-  if (isMedia(schema)) return isArabic ? <div><Label title={title} /><Shared /></div> : <MediaField title={title} value={value as Record<string, string> | null} onChange={onChange} />;
+  const isKeyList = type === "array" && typeOf(resolve(schema.items, ctx.root)) === "string";
+  const target = type === "string" || isKeyList ? referenceOf(name, schema, ctx.collections ?? [], ctx.collection) : null;
+  if (target || (isArabic && name === "section_id")) {
+    const label = title.replace(/\s*\(keys?\)/i, "");
+    return (
+      <div>
+        <Label title={label} required={required && !isArabic} />
+        {isArabic ? <Shared /> : isKeyList ? <ReferenceList label={label} target={target!} value={value} onChange={onChange} /> : <ReferenceSelect label={label} target={target!} value={value} onChange={onChange} />}
+      </div>
+    );
+  }
+  if (isMedia(schema)) return isArabic ? <div><Label title={title} /><Shared /></div> : <MediaField title={title} kind={mediaKindOf(name, title)} value={value as Record<string, string> | null} onChange={onChange} />;
   // CMS-FIELDS: free keys. Every language is in the one map, so the Arabic tab shares it.
   if (type === "object" && !schema.properties && typeof schema.additionalProperties === "object") {
     if (isArabic) return <div><Label title={title} /><Shared /></div>;
@@ -133,7 +127,7 @@ function Field({ name, schema: raw, value, english, required, ctx, onChange }: {
     return <MapField title={title} isWordLists={typeOf(values) === "array"} value={value} onChange={onChange} />;
   }
   if (type === "object") return <Group title={title} schema={schema} value={value} english={english} ctx={ctx} onChange={onChange} />;
-  if (type === "array") return <List title={title} schema={schema} value={value} english={english} ctx={ctx} onChange={onChange} />;
+  if (type === "array") return <List name={name} title={title} schema={schema} value={value} english={english} ctx={ctx} onChange={onChange} />;
   if (isArabic && !isTranslatable(schema, ctx.root)) {
     return (
       <div>
@@ -180,7 +174,17 @@ function Field({ name, schema: raw, value, english, required, ctx, onChange }: {
   const hint = name === "section_id" ? "The website and the AI use this id: don't rename it" : schema.description;
   const isLong = (schema.maxLength ?? 0) > LONG_TEXT && !isLink(name, schema);
   const text = typeof value === "string" ? value : "";
-  const isColour = /colou?r/i.test(name) && text.trim() !== "";
+  const isColour = /colou?r$/i.test(name) && text.trim() !== "";
+  const problem = formatError(name, schema, value);
+  const isLocked = name === "section_id" && wasSet;
+  if (schema.format === "date") {
+    return (
+      <div>
+        <Label title={title} required={required} hint={hint} />
+        <DatePicker label={title} value={text} onChange={(next) => onChange(next || undefined)} className={INPUT} />
+      </div>
+    );
+  }
   return (
     <label className="block">
       <Label title={title} required={required && !isArabic} hint={hint} />
@@ -188,56 +192,82 @@ function Field({ name, schema: raw, value, english, required, ctx, onChange }: {
         <textarea dir={rtl} rows={2} value={text} placeholder={placeholder} maxLength={schema.maxLength} onChange={(event) => onChange(event.target.value)} className={`${TEXTAREA} max-h-80 min-h-16 field-sizing-content`} />
       ) : (
         <span className="relative block">
-          <input dir={rtl} type={schema.format === "date" ? "date" : "text"} value={text} placeholder={placeholder} maxLength={schema.maxLength} onChange={(event) => onChange(event.target.value)} className={`${INPUT} ${isColour ? "pr-11" : ""}`} />
+          <input dir={rtl} value={text} readOnly={isLocked} placeholder={placeholder} maxLength={schema.maxLength} aria-invalid={Boolean(problem)} onChange={(event) => onChange(event.target.value)} className={`${INPUT} ${isColour ? "pr-11" : ""} ${problem ? "border-black ring-2 ring-black/20" : ""} ${isLocked ? "cursor-not-allowed text-neutral-500" : ""}`} />
           {/* A colour code shows its colour; an unknown code just leaves the dot empty. */}
           {isColour && <span aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-6 -translate-y-1/2 rounded-full border border-black/10 shadow-inner" style={{ background: text.trim() || undefined }} />}
         </span>
       )}
+      {problem && <span className="mt-1 block px-1 text-xs font-medium text-black">{problem}</span>}
     </label>
   );
 }
 
-/** The fields of an object; nested groups fold so long documents stay readable. */
+/** The fields of an object; nested groups fold so long documents stay readable. Technical fields go last, folded
+ * under "Advanced", for the manager and the MD only (team review, 19 Dec); everyone else doesn't see them. */
 export function Fields({ schema, value, english, ctx, onChange }: { schema: JsonSchema; value: Value; english: Value; ctx: Ctx; onChange: (value: Value) => void }) {
+  const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
   const record = (value && typeof value === "object" ? value : {}) as Record<string, Value>;
   const englishRecord = (english && typeof english === "object" ? english : {}) as Record<string, Value>;
   const field = (name: string, child: JsonSchema) => <Field name={name} schema={child} value={record[name]} english={englishRecord[name]} required={schema.required?.includes(name)} ctx={ctx} onChange={(next) => onChange({ ...record, [name]: next })} />;
-  // Switches that follow each other share one row (e.g. Oven · Microwave · Freezer safe); a phone stacks them.
-  const rows: [string, JsonSchema][][] = [];
-  for (const entry of Object.entries(schema.properties ?? {})) {
-    const previous = rows.at(-1);
-    const isSwitch = typeOf(resolve(entry[1], ctx.root)) === "boolean";
-    if (isSwitch && previous && typeOf(resolve(previous[0][1], ctx.root)) === "boolean") previous.push(entry);
-    else rows.push([entry]);
-  }
-  return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-      {rows.map((row) => {
-        const [name, child] = row[0];
-        if (row.length > 1) {
+  const entries = Object.entries(schema.properties ?? {});
+  // A new section still needs its id, so an empty one stays with the other fields.
+  const isTechnical = ([name, child]: [string, JsonSchema]) => isAdvanced(name, resolve(child, ctx.root), ctx.collection) && !(name === "section_id" && !englishRecord[name]);
+  const advanced = ctx.canSeeAdvanced ? entries.filter(isTechnical) : [];
+
+  const grid = (list: [string, JsonSchema][]) => {
+    // Switches that follow each other share one row (e.g. Oven · Microwave · Freezer safe); a phone stacks them.
+    const rows: [string, JsonSchema][][] = [];
+    for (const entry of list) {
+      const previous = rows.at(-1);
+      const isSwitch = typeOf(resolve(entry[1], ctx.root)) === "boolean";
+      if (isSwitch && previous && typeOf(resolve(previous[0][1], ctx.root)) === "boolean") previous.push(entry);
+      else rows.push([entry]);
+    }
+    return (
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {rows.map((row) => {
+          const [name, child] = row[0];
+          if (row.length > 1) {
+            return (
+              <div key={name} className="flex flex-col gap-x-10 md:col-span-2 md:flex-row md:flex-wrap">
+                {row.map(([switchName, switchSchema]) => <div key={switchName}>{field(switchName, switchSchema)}</div>)}
+              </div>
+            );
+          }
+          const node = resolve(child, ctx.root);
+          const isWide = ["object", "array"].includes(typeOf(node)) || ((node.maxLength ?? 0) > LONG_TEXT && !isLink(name, node));
           return (
-            <div key={name} className="flex flex-col gap-x-10 md:col-span-2 md:flex-row md:flex-wrap">
-              {row.map(([switchName, switchSchema]) => <div key={switchName}>{field(switchName, switchSchema)}</div>)}
+            <div key={name} className={isWide ? "md:col-span-2" : undefined}>
+              {field(name, child)}
             </div>
           );
-        }
-        const node = resolve(child, ctx.root);
-        const isWide = ["object", "array"].includes(typeOf(node)) || ((node.maxLength ?? 0) > LONG_TEXT && !isLink(name, node));
-        return (
-          <div key={name} className={isWide ? "md:col-span-2" : undefined}>
-            {field(name, child)}
-          </div>
-        );
-      })}
+        })}
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      {grid(entries.filter((entry) => !isTechnical(entry)))}
+      {advanced.length > 0 && (
+        <fieldset className="rounded-3xl border border-dashed border-neutral-300 p-4">
+          <button type="button" onClick={() => setIsAdvancedOpen((open) => !open)} aria-expanded={isAdvancedOpen} className={`press flex w-full items-center justify-between gap-2 text-left ${FIELD_LABEL}`}>
+            Advanced (admin only)
+            <ChevronDown className={`size-4 transition-transform duration-300 ${isAdvancedOpen ? "" : "-rotate-90"}`} />
+          </button>
+          {isAdvancedOpen && <div className="pt-4">{grid(advanced)}</div>}
+        </fieldset>
+      )}
     </div>
   );
 }
 
 function Group({ title, schema, value, english, ctx, onChange }: { title: string; schema: JsonSchema; value: Value; english: Value; ctx: Ctx; onChange: (value: Value) => void }) {
-  const [isOpen, setIsOpen] = useState(true);
+  // Folded until clicked, so a long document opens short.
+  const [isOpen, setIsOpen] = useState(false);
   return (
     <fieldset className="rounded-3xl border border-neutral-200 bg-white/40 p-4">
-      <button type="button" onClick={() => setIsOpen((open) => !open)} className="press mb-1 flex w-full items-center justify-between gap-2 text-left text-sm font-semibold">
+      <button type="button" onClick={() => setIsOpen((open) => !open)} aria-expanded={isOpen} className={`press flex w-full items-center justify-between gap-2 text-left ${FIELD_LABEL}`}>
         {title}
         <ChevronDown className={`size-4 transition-transform duration-300 ${isOpen ? "" : "-rotate-90"}`} />
       </button>
@@ -251,15 +281,15 @@ function Group({ title, schema, value, english, ctx, onChange }: { title: string
 }
 
 /** Repeatable items. In Arabic the list follows the English items (translated one by one). */
-function List({ title, schema, value, english, ctx, onChange }: { title: string; schema: JsonSchema; value: Value; english: Value; ctx: Ctx; onChange: (value: Value) => void }) {
+function List({ name, title, schema, value, english, ctx, onChange }: { name: string; title: string; schema: JsonSchema; value: Value; english: Value; ctx: Ctx; onChange: (value: Value) => void }) {
   const itemSchema = resolve(schema.items, ctx.root);
   const items = Array.isArray(value) ? [...value] : [];
   const englishItems = Array.isArray(english) ? english : [];
   const isPrimitive = !["object", "array"].includes(typeOf(itemSchema)) && !isMedia(itemSchema);
   // Arabic lists of objects mirror the English items; a list of plain words (e.g. synonyms) is its own per language.
   const followsEnglish = ctx.lang === "ar" && !isPrimitive;
-  // Folded item cards (by position); everything starts open.
-  const [folded, setFolded] = useState<Set<number>>(() => new Set());
+  // Opened item cards (by position); every item starts folded and opens on click.
+  const [opened, setOpened] = useState<Set<number>>(() => new Set());
   if (ctx.lang === "ar" && !isTranslatable(schema, ctx.root)) {
     return (
       <div>
@@ -270,7 +300,7 @@ function List({ title, schema, value, english, ctx, onChange }: { title: string;
   }
   const count = followsEnglish ? englishItems.length : items.length;
   const toggle = (index: number) =>
-    setFolded((current) => {
+    setOpened((current) => {
       const next = new Set(current);
       if (!next.delete(index)) next.add(index);
       return next;
@@ -308,35 +338,47 @@ function List({ title, schema, value, english, ctx, onChange }: { title: string;
       {Array.from({ length: count }, (_, index) =>
         // A photo or file is its own box: no title, no fold, and its order buttons sit beside Change and Link.
         isMedia(itemSchema) ? (
-          <MediaField key={index} title={itemTitle(index)} showTitle={false} value={items[index] as Record<string, string> | null} onChange={(next) => set(index, next)} actions={controls(index)} />
+          <MediaField key={index} title={itemTitle(index)} kind={mediaKindOf(name, title)} showTitle={false} value={items[index] as Record<string, string> | null} onChange={(next) => set(index, next)} actions={controls(index)} />
         ) : (
         <div key={index} className={isPrimitive ? "flex items-center gap-2" : "rounded-3xl border border-neutral-200 bg-white/50 p-4"}>
           {!isPrimitive && (
-            <button type="button" onClick={() => toggle(index)} aria-expanded={!folded.has(index)} className={`flex w-full cursor-pointer items-center justify-between gap-2 text-left text-xs font-semibold ${folded.has(index) ? "" : "mb-3"}`}>
+            <button type="button" onClick={() => toggle(index)} aria-expanded={opened.has(index)} className={`flex w-full cursor-pointer items-center justify-between gap-2 text-left text-xs font-semibold ${opened.has(index) ? "mb-3" : ""}`}>
               <span className="min-w-0 truncate">{itemTitle(index)}</span>
-              <ChevronDown className={`size-4 shrink-0 transition-transform duration-300 ${folded.has(index) ? "-rotate-90" : ""}`} />
+              <ChevronDown className={`size-4 shrink-0 transition-transform duration-300 ${!opened.has(index) ? "-rotate-90" : ""}`} />
             </button>
           )}
-          <div className={isPrimitive ? "min-w-0 flex-1 md:w-[calc(50%-0.5rem)] md:flex-none" : folded.has(index) ? "hidden" : ""}>
+          <div className={isPrimitive ? "min-w-0 flex-1 md:w-[calc(50%-0.5rem)] md:flex-none" : !opened.has(index) ? "hidden" : ""}>
             {isPrimitive ? (
-              <input dir={ctx.lang === "ar" ? "rtl" : undefined} value={String(items[index] ?? "")} maxLength={itemSchema.maxLength} onChange={(event) => set(index, event.target.value)} aria-label={`${title} ${index + 1}`} className={INPUT} />
+              <>
+                <input dir={ctx.lang === "ar" ? "rtl" : undefined} value={String(items[index] ?? "")} maxLength={itemSchema.maxLength} aria-invalid={Boolean(formatError(name, itemSchema, items[index]))} onChange={(event) => set(index, event.target.value)} aria-label={`${title} ${index + 1}`} className={`${INPUT} ${formatError(name, itemSchema, items[index]) ? "border-black ring-2 ring-black/20" : ""}`} />
+                {formatError(name, itemSchema, items[index]) && <span className="mt-1 block px-1 text-xs font-medium text-black">{formatError(name, itemSchema, items[index])}</span>}
+              </>
             ) : (
               <Fields schema={itemSchema} value={items[index]} english={englishItems[index]} ctx={ctx} onChange={(next) => set(index, next)} />
             )}
           </div>
           {!followsEnglish && (
-            <div className={`flex gap-1 ${isPrimitive ? "" : "mt-3 justify-end border-t border-dashed border-neutral-200 pt-3"} ${!isPrimitive && folded.has(index) ? "hidden" : ""}`}>{controls(index)}</div>
+            <div className={`flex gap-1 ${isPrimitive ? "" : "mt-3 justify-end border-t border-dashed border-neutral-200 pt-3"} ${!isPrimitive && !opened.has(index) ? "hidden" : ""}`}>{controls(index)}</div>
           )}
         </div>
         ),
       )}
       {!followsEnglish && (
-        <button type="button" onClick={() => onChange([...items,isPrimitive ? "" : isMedia(itemSchema) ? null : {}])} className="press flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-neutral-600 hover-white hover:text-black">
+        <button type="button" onClick={() => (onChange([...items, isPrimitive ? "" : isMedia(itemSchema) ? null : {}]), setOpened((current) => new Set(current).add(items.length)))} className="press flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-neutral-600 hover-white hover:text-black">
           <Plus className="size-3.5" /> Add {(itemSchema.title || "item").toLowerCase()}
         </button>
       )}
     </div>
   );
+}
+
+/** The fields whose value breaks its format (colour code, path, time, date), by title: saving waits until they're fixed. */
+export function formatProblems(raw: JsonSchema, value: Value, root: JsonSchema, name = ""): string[] {
+  const node = resolve(raw, root);
+  const type = typeOf(node);
+  if (type === "object" && node.properties && value && typeof value === "object") return Object.entries(node.properties).flatMap(([key, child]) => formatProblems(child, (value as Record<string, Value>)[key], root, key));
+  if (type === "array" && Array.isArray(value)) return value.flatMap((item) => formatProblems(node.items ?? {}, item, root, name));
+  return formatError(name, node, value) ? [node.title || humanize(name)] : [];
 }
 
 /** Drops empty text and empty groups, so a cleared field is removed (Arabic then falls back to English). */

@@ -12,6 +12,7 @@ import { isDemoMode, subscribeDemoMode } from "@/lib/demo/demo-api";
 import { useSession } from "@/store/session";
 import { useSmoothScroll } from "@/hooks/useSmoothScroll";
 import { BrandMark } from "@/components/BrandMark";
+import { PAGE_TITLE_SLOT } from "@/components/PageTitle";
 import { initialsOf } from "@/components/ui";
 
 /** An icon per known content type; a new type from the backend gets a plain page icon. */
@@ -69,7 +70,7 @@ export function Sidebar() {
     <aside className="panel relative z-50 flex items-center justify-between gap-3 px-3 py-2.5 md:sticky md:top-4 md:h-[calc(100vh-2rem)] md:w-60 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:p-4 md:pt-6">
       <Link href="/" className="group flex shrink-0 items-center gap-3 md:items-end md:border-b md:border-neutral-200 md:px-3 md:pb-5">
         <BrandMark size={40} className="transition-transform duration-500 group-hover:-rotate-6" />
-        <span className="hidden text-xl leading-none font-semibold tracking-tight md:inline">Arifa CMS</span>
+        <span className="hidden text-xl leading-none font-bold tracking-tight md:inline">Arifa CMS</span>
       </Link>
 
       {/* Phone: the page you are on, and the Menu button. */}
@@ -104,13 +105,13 @@ export function Sidebar() {
   );
 }
 
-/** The "Sample content" badge while the backend isn't reachable, and how publishing reaches the website. */
+/** The page's title (drawn here by PageTitle, as in the CRM), and the "Sample content" badge while the backend isn't reachable. */
 export function TopBar() {
   const isDemo = useSyncExternalStore(subscribeDemoMode, isDemoMode, () => false);
   return (
-    <header className="flex items-center justify-between gap-2 px-1 pt-1 pb-5 md:px-4 md:pb-7">
-      {isDemo ? <span className="shrink-0 whitespace-nowrap rounded-full bg-black px-3 py-1 text-xs font-medium text-white">Sample content</span> : <span />}
-      <p className="text-xs text-neutral-500">Changes go live about a minute after you publish.</p>
+    <header className="flex items-center justify-between gap-2 px-1 pt-1 pb-4 md:px-4 md:pb-5">
+      <div id={PAGE_TITLE_SLOT} className="max-w-[70%] min-w-0 shrink-0" />
+      {isDemo && <span className="shrink-0 whitespace-nowrap rounded-full bg-black px-3 py-1 text-xs font-medium text-white">Sample content</span>}
     </header>
   );
 }
