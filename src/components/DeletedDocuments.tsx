@@ -9,8 +9,7 @@ import { Button, DetailList, ErrorState, LoadingState, PageHeader, StatusPill } 
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
 import { formatWhen } from "@/lib/format";
-
-const humanize = (key: string) => key.replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
+import { humanize, labelOf } from "@/components/editor/fieldRules";
 
 /** A stored value in words: text as it is, a switch as Yes / No, a list of words joined, anything bigger as a count. */
 function readable(value: unknown): ReactNode {
@@ -29,7 +28,7 @@ function DocumentDetails({ item }: { item: DeletedDocument }) {
   const latest = (detail.versions[0]?.data as { en?: Record<string, unknown> } | undefined)?.en ?? {};
   return (
     <div className="space-y-3 rounded-3xl border border-neutral-200 bg-white p-3">
-      <DetailList items={Object.entries(latest).map(([key, value]) => [humanize(key), readable(value)])} />
+      <DetailList items={Object.entries(latest).map(([key, value]) => [labelOf(key), readable(value)])} />
       <ol className="divide-y divide-dashed divide-neutral-200 px-4 text-sm">
         {detail.versions.map((version) => (
           <li key={version.number} className="flex flex-wrap items-center justify-between gap-2 py-2">

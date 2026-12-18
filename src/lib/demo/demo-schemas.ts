@@ -51,6 +51,7 @@ export const SAMPLE_COLLECTIONS: { name: string; title: string; single: boolean;
       announcement: text("Announcement bar", 160),
       theme: map("Theme", { type: "string" }),
       assistant: object("Assistant texts", { greeting: longText("Greeting"), recording_notice: longText("Recording notice"), hand_over: longText("Hand-over"), busy: longText("Busy"), offline: longText("Offline") }),
+      site_url: text("Site url", 200),
       product_pages: flag("Product pages live"),
     }, ["company_name"]),
   },

@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowLeft, Eye, History, Languages, Send, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, ExternalLink, Eye, History, Languages, Send, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import {
-  type DocumentOut, type LocalizedData, authorLabel, discardDraft, isCrmDraft, isErpDraft, publishDocument, saveDraft, startPreview, unpublishDocument, useCollections, useDocument,
+  type DocumentOut, type LocalizedData, discardDraft, isCrmDraft, isErpDraft, publishDocument, saveDraft, startPreview, unpublishDocument, useCollections, useDocument, useWebsite, websitePathOf,
 } from "@/lib/api/cms";
 import { DeleteDocument } from "@/components/editor/DeleteDocument";
 import { DuplicateDocument } from "@/components/editor/DuplicateDocument";
@@ -19,7 +19,7 @@ import { canRestore } from "@/config/roles";
 import { useSession } from "@/store/session";
 import { MAIN_PART, PartCards, PartForm, openPartOf, partQuery, partsOf } from "@/components/editor/EditorParts";
 import { TextInput } from "@/components/forms";
-import { formatWhen } from "@/lib/format";
+import { SeoPreview } from "@/components/editor/SeoPreview";
 
 const LANGUAGES = [
   { id: "en", label: "English", icon: Languages },
@@ -56,13 +56,33 @@ function useLeaveWarning(isChanged: boolean) {
   return { leaveTo, stay: () => setLeaveTo(null), leave: () => leaveTo && router.push(leaveTo) };
 }
 
+/** Changes not saved yet, kept on this computer while typing (team review, 19 Dec), so a reload or a crash loses
+ * nothing. They only come back onto the same draft they started from. */
+interface UnsavedCopy {
+  revision: number | null;
+  data: LocalizedData;
+  sortOrder: number;
+}
+const copyKeyOf = (collection: string, docKey: string) => `cms:unsaved:${collection}:${docKey}`;
+function readCopy(copyKey: string, revision: number | null) {
+  try {
+    const copy = JSON.parse(localStorage.getItem(copyKey) ?? "null") as UnsavedCopy | null;
+    return copy?.revision === revision ? copy : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The form for one document, started from its draft (or the live version, or empty for a new one). */
 function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { collection: string; docKey: string; schema: JsonSchema; doc: DocumentOut | null; isNew: boolean; isSingle: boolean }) {
   const router = useRouter();
   const start = (doc?.draft ?? doc?.published)?.data as LocalizedData | undefined;
-  const [data, setData] = useState<LocalizedData>(() => structuredClone(start ?? { en: {}, ar: {} }));
+  const copyKey = copyKeyOf(collection, docKey);
+  const revision = doc?.draft?.revision ?? null;
+  const [restored] = useState(() => readCopy(copyKey, revision));
+  const [data, setData] = useState<LocalizedData>(() => restored?.data ?? structuredClone(start ?? { en: {}, ar: {} }));
   // Position in the content list and on the website (sort_order); left as it is unless the editor changes it.
-  const [sortOrder, setSortOrder] = useState(doc?.sort_order ?? 0);
+  const [sortOrder, setSortOrder] = useState(restored?.sortOrder ?? doc?.sort_order ?? 0);
   const [lang, setLang] = useState<Lang>("en");
   const [note, setNote] = useState("");
   const [isBusy, setIsBusy] = useState(false);
@@ -90,6 +110,15 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
   const partKey = `${part?.id ?? ""}:${item ?? ""}`;
   const [snapshot, setSnapshot] = useState({ key: partKey, data, sortOrder });
   if (snapshot.key !== partKey) setSnapshot({ key: partKey, data, sortOrder });
+
+  useEffect(() => {
+    if (restored) showToast("Your unsaved changes are back");
+  }, [restored]);
+  useEffect(() => {
+    if (!isChanged) return localStorage.removeItem(copyKey);
+    const timer = setTimeout(() => localStorage.setItem(copyKey, JSON.stringify({ revision, data, sortOrder } satisfies UnsavedCopy)), 800);
+    return () => clearTimeout(timer);
+  }, [copyKey, revision, data, sortOrder, isChanged]);
 
   const busy = async <T,>(work: () => Promise<T>) => {
     setIsBusy(true);
@@ -130,6 +159,20 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
   );
 
   const saveAndBack = () => void busy(save).then((saved) => saved && back());
+  const canSave = isChanged && !isBusy && problems.length === 0;
+  // Ctrl+S (⌘S on a Mac) saves the draft and stays where it is.
+  const onSaveKey = useEffectEvent((event: KeyboardEvent) => {
+    if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s") return;
+    event.preventDefault();
+    if (canSave) void busy(save);
+  });
+  useEffect(() => {
+    window.addEventListener("keydown", onSaveKey);
+    return () => window.removeEventListener("keydown", onSaveKey);
+  }, []);
+  const website = useWebsite();
+  const host = website.url?.replace(/^https?:\/\//, "") ?? "";
+  const seoText = (field: string) => String((data[lang]?.seo as Record<string, unknown> | undefined)?.[field] || (english.seo as Record<string, unknown> | undefined)?.[field] || "");
   const cancel = () => (setData(snapshot.data), setSortOrder(snapshot.sortOrder), back());
 
   return (
@@ -162,14 +205,29 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
           data={data[lang] ?? {}}
           english={english}
           onChange={(next) => setData((current) => ({ ...current, [lang]: next }))}
+          onListChange={(change) =>
+            setData((current) => {
+              const englishItems = (current.en?.[part.id] ?? []) as unknown[];
+              const arabicItems = current.ar?.[part.id];
+              // An Arabic list is filled up to the English one first, so positions match.
+              const arabic = Array.isArray(arabicItems) ? { ...current.ar, [part.id]: change(englishItems.map((_, index) => arabicItems[index] ?? {})) } : current.ar;
+              return { en: { ...current.en, [part.id]: change(englishItems) }, ar: arabic };
+            })
+          }
           onSave={saveAndBack}
           onCancel={cancel}
           onOpenItem={(index) => go(part.id, index)}
-          canSave={isChanged && !isBusy && problems.length === 0}
-          extra={!isSingle && part.id === MAIN_PART && <TextInput label="Order in lists" type="number" min={0} step={1} value={sortOrder} onChange={(event) => setSortOrder(Number(event.target.value) || 0)} className="max-w-40" />}
+          canSave={canSave}
+          extra={
+            part.id === "seo" ? (
+              <SeoPreview address={`${host}${lang === "ar" ? "/ar" : ""}${websitePathOf(collection, docKey, english, website.productPages) ?? ""}`} title={seoText("title") || titleOf(english, docKey)} description={seoText("description")} />
+            ) : (
+              !isSingle && part.id === MAIN_PART && <TextInput label="Order in lists" type="number" min={0} step={1} value={sortOrder} onChange={(event) => setSortOrder(Number(event.target.value) || 0)} className="max-w-40" />
+            )
+          }
         />
       ) : (
-        <PartCards parts={parts} english={english} arabic={data.ar ?? {}} root={schema} collection={collection} onOpen={(partId) => go(partId)} />
+        <PartCards parts={parts} english={english} root={schema} onOpen={(partId) => go(partId)} />
       )}
 
       {isHome && (
@@ -192,7 +250,7 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
       </div>
       )}
       {confirmation && <ConfirmDialog question={confirmation.text} detail={confirmation.detail} confirmLabel={confirmation.label} onConfirm={() => void confirmation.run().then(() => setConfirmation(null))} onCancel={() => setConfirmation(null)} />}
-      {leaveWarning.leaveTo && <ConfirmDialog question="Leave without saving?" detail="Your changes will be lost." confirmLabel="Leave" onConfirm={leaveWarning.leave} onCancel={leaveWarning.stay} />}
+      {leaveWarning.leaveTo && <ConfirmDialog question="Leave without saving?" detail="Your changes will be lost." confirmLabel="Leave" onConfirm={() => (localStorage.removeItem(copyKey), leaveWarning.leave())} onCancel={leaveWarning.stay} />}
       {isHome && showVersions && (
         <div className="mt-4">
           <Section title="Versions">
@@ -213,6 +271,7 @@ export function DocumentEditor({ collection, docKey }: { collection: string; doc
   const pathname = usePathname();
   const search = useSearchParams();
   const { role } = useSession();
+  const website = useWebsite();
 
   if (error && !isNew) return <ErrorState message={error.message} />;
   if (!collections || (!doc && !isNew)) return <LoadingState />;
@@ -224,6 +283,7 @@ export function DocumentEditor({ collection, docKey }: { collection: string; doc
   const isPartOpen = part !== null && parts.length > 1;
   const backHref = isPartOpen ? `${pathname}${partQuery(item !== null ? part.id : null)}` : info.single ? null : `/content/${collection}`;
   const backLabel = isPartOpen ? (item !== null ? part.title : title) : info.title;
+  const livePath = doc?.published && websitePathOf(collection, docKey, doc.published.data?.en as Record<string, unknown> | undefined, website.productPages);
 
   return (
     <>
@@ -237,8 +297,12 @@ export function DocumentEditor({ collection, docKey }: { collection: string; doc
           <PageTitle>{title}</PageTitle>
           <p className="flex flex-wrap items-center gap-2 text-sm text-neutral-500">
             {isNew ? "New: not saved yet" : doc && <StatusPill status={statusOf(doc)} />}
-            {doc?.published && <span>{formatWhen(doc.published.published_at)} · version {doc.published.number}</span>}
-            {doc?.draft && <span>· draft saved {formatWhen(doc.draft.saved_at)} by {authorLabel(doc.draft.author, doc.draft.author_name)}</span>}
+            {/* Team review (19 Dec): the live page, from the website address in Site settings. */}
+            {website.url && livePath && (
+              <a href={`${website.url}${livePath}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-black underline-offset-4 hover:underline">
+                View on website <ExternalLink className="size-3.5" />
+              </a>
+            )}
           </p>
           {/* 4 Dec: an ERP import in the CRM put the new packing in this draft; the editor checks it and publishes. */}
           {doc?.draft && isErpDraft(doc.draft.author) && <p className="mt-2 inline-block rounded-full bg-black px-3 py-1 text-xs font-medium text-white">New packing from the ERP import: check it and publish</p>}

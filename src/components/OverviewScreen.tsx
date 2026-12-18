@@ -1,13 +1,16 @@
 "use client";
 
-import { ArrowRight, CircleCheck, SearchX } from "lucide-react";
-import { useState } from "react";
-import { SearchBox } from "@/components/DataTable";
+import { ArrowRight, CircleCheck } from "lucide-react";
 import Link from "next/link";
-import { type CollectionInfo, collectionHref, useCollections, useDocuments } from "@/lib/api/cms";
+import { type CollectionInfo, type DocumentSummary, collectionHref, useAllDocuments, useCollections } from "@/lib/api/cms";
 import { formatWhen } from "@/lib/format";
 import { useSession } from "@/store/session";
 import { CAPS_LABEL, ErrorState, LoadingState, PageHeader, StatusPill, enterDelay } from "@/components/ui";
+
+type Item = DocumentSummary & { collection: CollectionInfo };
+
+/** How many latest changes the overview shows. */
+const RECENT_COUNT = 8;
 
 /** One content type, as a link. Compact, two per row on a phone. */
 function CollectionCard({ collection, index }: { collection: CollectionInfo; index: number }) {
@@ -19,73 +22,64 @@ function CollectionCard({ collection, index }: { collection: CollectionInfo; ind
   );
 }
 
-/**
- * Team review (19 Dec): one search across every content type, by name (the same lists as the cards, so no extra call).
- */
-function MatchingItems({ collection, needle }: { collection: CollectionInfo; needle: string }) {
-  const { data: documents } = useDocuments(collection.name);
-  return documents
-    ?.filter((document) => `${document.title} ${document.key}`.toLowerCase().includes(needle))
-    .map((document) => (
-      <li key={`${collection.name}-${document.key}`}>
-        <Link href={collection.single ? collectionHref(collection) : `/content/${collection.name}/${document.key}`} className="group flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl px-3 py-2.5 transition-colors hover-white">
-          <span className="min-w-0 flex-1 basis-44">
-            <span className="block truncate text-sm font-medium">{document.title}</span>
-            <span className="block truncate text-xs text-neutral-500">{collection.title}</span>
+/** One item as a link to its editor: name, type and when it changed, and its status. */
+function ItemRow({ item }: { item: Item }) {
+  return (
+    <li>
+      <Link href={item.collection.single ? collectionHref(item.collection) : `/content/${item.collection.name}/${item.key}`} className="group flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl px-3 py-2.5 transition-colors hover-white">
+        <span className="min-w-0 flex-1 basis-44">
+          <span className="block truncate text-sm font-medium">{item.title}</span>
+          <span className="block truncate text-xs text-neutral-500">
+            {item.collection.title} · {formatWhen(item.updated_at)}
           </span>
-          <StatusPill status={document.status} />
-        </Link>
-      </li>
-    ));
+        </span>
+        <StatusPill status={item.status} />
+      </Link>
+    </li>
+  );
+}
+
+/** A panel of items, or a short line when there are none. */
+function ItemList({ title, items, empty }: { title: string; items: Item[]; empty: { icon: typeof CircleCheck; text: string } }) {
+  return (
+    <section className="animate-enter panel mb-4 p-4 sm:p-5">
+      <h2 className={`px-3 pb-3 ${CAPS_LABEL}`}>{title}</h2>
+      {items.length ? (
+        <ul className="divide-y divide-dashed divide-neutral-200">
+          {items.map((item) => (
+            <ItemRow key={`${item.collection.name}-${item.key}`} item={item} />
+          ))}
+        </ul>
+      ) : (
+        <p className="flex items-center gap-2 px-3 py-2 text-sm text-neutral-400">
+          <empty.icon className="size-4" /> {empty.text}
+        </p>
+      )}
+    </section>
+  );
 }
 
 /**
- * The items of one content type that are not live yet (a first draft, or changes waiting on a published item).
- * It reads the same list as the type's card, so it adds no call to the backend.
+ * The start page: what still waits to be published, the latest changes, then every content type the backend offers.
  */
-function WaitingItems({ collection }: { collection: CollectionInfo }) {
-  const { data: documents } = useDocuments(collection.name);
-  return documents
-    ?.filter((document) => document.status !== "published")
-    .map((document) => (
-      <li key={`${collection.name}-${document.key}`}>
-        <Link href={collection.single ? collectionHref(collection) : `/content/${collection.name}/${document.key}`} className="group flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl px-3 py-2.5 transition-colors hover-white">
-          <span className="min-w-0 flex-1 basis-44">
-            <span className="block truncate text-sm font-medium">{document.title}</span>
-            <span className="block truncate text-xs text-neutral-500">
-              {collection.title} · {formatWhen(document.updated_at)}
-            </span>
-          </span>
-          <StatusPill status={document.status} />
-        </Link>
-      </li>
-    ));
-}
-
-/** The start page: what still waits to be published, then every content type the backend offers. */
 export function OverviewScreen() {
   const { user } = useSession();
   const { data: collections, error } = useCollections();
-  const [search, setSearch] = useState("");
-  const needle = search.trim().toLowerCase();
+  const { data: items } = useAllDocuments(collections);
   if (error && !collections) return <ErrorState message={error.message} />;
   if (!collections) return <LoadingState />;
+  const all = items ?? [];
+  const recent = [...all].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, RECENT_COUNT);
   return (
     <>
-      <PageHeader title={user ? `Hello, ${user.full_name.split(" ")[0]}` : "Website content"} subtitle="Edit a draft, preview it, then publish.">
-        <SearchBox value={search} onChange={setSearch} placeholder="Search" />
-      </PageHeader>
-      {/* While searching, the results take the place of the waiting list. */}
-      <section key={needle ? "search" : "waiting"} className="group animate-enter panel mb-4 p-4 sm:p-5">
-        <h2 className={`px-3 pb-3 ${CAPS_LABEL}`}>{needle ? "Results" : "Waiting to publish"}</h2>
-        <ul className="divide-y divide-dashed divide-neutral-200">
-          {collections.map((collection) => (needle ? <MatchingItems key={collection.name} collection={collection} needle={needle} /> : <WaitingItems key={collection.name} collection={collection} />))}
-        </ul>
-        {/* Shown only while the list above is empty. */}
-        <p className="flex items-center gap-2 px-3 py-2 text-sm text-neutral-400 group-has-[li]:hidden">
-          {needle ? <SearchX className="size-4" /> : <CircleCheck className="size-4" />} {needle ? "Nothing matches" : "Everything is published"}
-        </p>
-      </section>
+      <PageHeader title={user ? `Hello, ${user.full_name.split(" ")[0]}` : "Website content"} subtitle="Edit a draft, preview it, then publish." />
+      {/* Nothing shows until the lists have loaded. */}
+      {items && (
+        <>
+          <ItemList title="Waiting to publish" items={all.filter((item) => item.status !== "published")} empty={{ icon: CircleCheck, text: "Everything is published" }} />
+          {recent.length > 0 && <ItemList title="Recent changes" items={recent} empty={{ icon: CircleCheck, text: "" }} />}
+        </>
+      )}
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
         {collections.map((collection, index) => (
           <CollectionCard key={collection.name} collection={collection} index={index + 1} />

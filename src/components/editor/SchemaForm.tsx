@@ -8,7 +8,7 @@ import { MediaField, mediaKindOf } from "@/components/editor/MediaField";
 import { Dropdown } from "@/components/Dropdown";
 import { DatePicker } from "@/components/DatePicker";
 import { LinkInput, ReferenceList, ReferenceSelect } from "@/components/editor/ReferencePicker";
-import { formatError, formatRuleOf, isAdvanced, referenceOf } from "@/components/editor/fieldRules";
+import { formatError, formatRuleOf, humanize, isAdvanced, labelOf, referenceOf } from "@/components/editor/fieldRules";
 
 /**
  * Draws an edit form from a content type's JSON Schema (GET /v1/cms/collections), so a new field or type on the
@@ -48,12 +48,13 @@ export interface Ctx {
   collections?: string[];
   /** Manager / MD: the technical fields show, folded under "Advanced". */
   canSeeAdvanced?: boolean;
+  /** SEO: text fields show how many characters are used of the limit. */
+  countChars?: boolean;
 }
 
 const LONG_TEXT = 200;
 /** A link is one line, however long it may be. */
 export const isLink = (name: string, schema: JsonSchema) => /(^|_)(link|url|href)$/.test(name) || schema.format === "uri";
-export const humanize = (key: string) => key.replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
 
 /** Follows $ref (to $defs / definitions) and takes the non-null branch of anyOf / oneOf. */
 export function resolve(schema: JsonSchema | undefined, root: JsonSchema): JsonSchema {
@@ -83,9 +84,10 @@ const isTranslatable = (schema: JsonSchema, root: JsonSchema): boolean => {
   return false;
 };
 
-function Label({ title, required, hint, flag }: { title: string; required?: boolean; hint?: string; flag?: string }) {
+function Label({ title, required, hint, flag, count }: { title: string; required?: boolean; hint?: string; flag?: string; count?: string }) {
   return (
     <span className={`mb-1.5 block px-1 ${FIELD_LABEL}`}>
+      {count && <span className="float-right tracking-normal tabular-nums normal-case">{count}</span>}
       {title}
       {required && <span className="text-black"> *</span>}
       {flag && <span className="ml-2 rounded-full border border-black px-2 py-0.5 text-[10px] tracking-normal normal-case">{flag}</span>}
@@ -103,7 +105,7 @@ function Field({ name, schema: raw, value, english, required, ctx, onChange }: {
   const schema = resolve(raw, ctx.root);
   const type = typeOf(schema);
   // The section id warning is shown once, as the hint under the label.
-  const title = name === "section_id" ? "Section id" : schema.title || humanize(name);
+  const title = labelOf(name, schema);
   const isArabic = ctx.lang === "ar";
   const rtl = isArabic ? "rtl" : undefined;
   // A section id that was already set is read-only: the website and the AI use it.
@@ -190,7 +192,7 @@ function Field({ name, schema: raw, value, english, required, ctx, onChange }: {
   }
   return (
     <label className="block">
-      <Label title={title} required={required && !isArabic} hint={hint} flag={isNotTranslated ? "Not translated" : undefined} />
+      <Label title={title} required={required && !isArabic} hint={hint} flag={isNotTranslated ? "Not translated" : undefined} count={ctx.countChars && schema.maxLength ? `${text.length} / ${schema.maxLength}` : undefined} />
       {isLink(name, schema) && !isArabic ? (
         <LinkInput label={title} value={text} onChange={onChange} />
       ) : isLong ? (
@@ -380,30 +382,13 @@ function List({ name, title, schema, value, english, ctx, onChange }: { name: st
 /** Text that is never translated: links, paths, colours, times and section ids. */
 const isCode = (name: string, schema: JsonSchema) => name === "section_id" || isLink(name, schema) || Boolean(formatRuleOf(name, schema));
 
-/**
- * Team review (19 Dec): whether English text in this part has no Arabic yet. Codes, picked keys, technical fields and
- * word lists (each language has its own) don't count.
- */
-export function hasUntranslated(raw: JsonSchema, en: Value, ar: Value, ctx: Ctx, name = ""): boolean {
-  const node = resolve(raw, ctx.root);
-  const type = typeOf(node);
-  if (name && (isAdvanced(name, node, ctx.collection) || referenceOf(name, node, ctx.collections ?? [], ctx.collection))) return false;
-  if (type === "string") return isTranslatable(node, ctx.root) && !isCode(name, node) && typeof en === "string" && en.trim() !== "" && !(typeof ar === "string" && ar.trim() !== "");
-  if (type === "array" && Array.isArray(en) && typeOf(resolve(node.items, ctx.root)) === "object") return en.some((item, index) => hasUntranslated(node.items ?? {}, item, Array.isArray(ar) ? ar[index] : undefined, ctx));
-  if (type === "object" && node.properties && en && typeof en === "object") {
-    const arRecord = (ar && typeof ar === "object" ? ar : {}) as Record<string, Value>;
-    return Object.entries(node.properties).some(([key, child]) => hasUntranslated(child, (en as Record<string, Value>)[key], arRecord[key], ctx, key));
-  }
-  return false;
-}
-
 /** The fields whose value breaks its format (colour code, path, time, date), by title: saving waits until they're fixed. */
 export function formatProblems(raw: JsonSchema, value: Value, root: JsonSchema, name = ""): string[] {
   const node = resolve(raw, root);
   const type = typeOf(node);
   if (type === "object" && node.properties && value && typeof value === "object") return Object.entries(node.properties).flatMap(([key, child]) => formatProblems(child, (value as Record<string, Value>)[key], root, key));
   if (type === "array" && Array.isArray(value)) return value.flatMap((item) => formatProblems(node.items ?? {}, item, root, name));
-  return formatError(name, node, value) ? [node.title || humanize(name)] : [];
+  return formatError(name, node, value) ? [labelOf(name, node)] : [];
 }
 
 /** Drops empty text and empty groups, so a cleared field is removed (Arabic then falls back to English). */

@@ -28,6 +28,7 @@ const docsKey = (collection: string) => `cms:docs:${collection}`;
 const docKey = (collection: string, key: string) => `cms:doc:${collection}:${key}`;
 const MEDIA = "cms:media";
 const DELETED = "cms:deleted";
+const ALL_DOCS = "cms:all-docs";
 
 /** CMS-AUTHOR: the name when the backend sends it; a system job in words; a bare id as "a colleague". */
 const SYSTEM_AUTHORS: Record<string, string> = { "system:import-site": "Website import", "system:erp-import": "ERP import", "system:product-workbook": "CRM catalogue" };
@@ -74,15 +75,36 @@ function messageOf(error: unknown): string {
 export const useCollections = () => useApi(COLLECTIONS, async () => unwrap(await api.GET("/v1/cms/collections")));
 export const useDocuments = (collection: string | null) =>
   useApi(collection ? docsKey(collection) : null, async () => unwrap(await api.GET("/v1/cms/collections/{collection}", { params: { path: { collection: collection! } } })));
+/** Overview: every content type's list in one read, each item with its type (search, waiting, recent changes). */
+export const useAllDocuments = (collections: CollectionInfo[] | undefined) =>
+  useApi(collections ? ALL_DOCS : null, async () =>
+    (await Promise.all(collections!.map(async (collection) => unwrap(await api.GET("/v1/cms/collections/{collection}", { params: { path: { collection: collection.name } } })).map((document) => ({ ...document, collection }))))).flat(),
+  );
 export const useDocument = (collection: string, key: string | null) =>
   useApi(key ? docKey(collection, key) : null, async () => unwrap(await api.GET("/v1/cms/collections/{collection}/{key}", docPath(collection, key!))));
 export const useVersions = (collection: string, key: string | null) =>
   useApi(key ? `${docKey(collection, key)}:versions` : null, async () => unwrap(await api.GET("/v1/cms/collections/{collection}/{key}/versions", docPath(collection, key!))));
+
+/** The website's address and its product-page switch, from Site settings; url is null until it is set there. */
+export function useWebsite() {
+  const { data } = useDocument("site", "site");
+  const site = ((data?.published ?? data?.draft)?.data?.en ?? {}) as Record<string, unknown>;
+  const url = String(site.site_url ?? site.website_url ?? "").trim().replace(/\/+$/, "");
+  return { url: url || null, productPages: Boolean(site.product_pages) };
+}
+
+/** An item's address on the website: its own path, or a product's page (CMS_API §3: product_pages on → /products/<id>,
+ * off → the quick view); null when it has no page of its own. */
+export function websitePathOf(collection: string, key: string, english: Record<string, unknown> | undefined, productPages: boolean) {
+  if (typeof english?.path === "string" && english.path.startsWith("/")) return english.path;
+  if (collection === "products") return productPages ? `/products/${key}` : `/products?p=${encodeURIComponent(key)}`;
+  return null;
+}
 /** A file type the library filters by (the API's `kind`). */
 export type MediaKind = "image" | "video" | "application" | "model";
 export const useMedia = (kind?: MediaKind) => useApi(`${MEDIA}:${kind ?? "all"}`, async () => unwrap(await api.GET("/v1/cms/media", { params: { query: { kind } } })));
 
-const afterChange = (collection: string, key: string) => [docsKey(collection), docKey(collection, key)];
+const afterChange = (collection: string, key: string) => [docsKey(collection), docKey(collection, key), ALL_DOCS];
 
 // ---------- Draft, publish, versions ----------
 
@@ -178,7 +200,7 @@ export async function runOnMany(collection: string, keys: string[], action: Bulk
   }
   const failed = keys.length - done;
   showToast(`${done} ${BULK_DONE[action]}${failed ? ` · ${failed} couldn't be: open them to see why` : ""}`);
-  revalidate(docsKey(collection), ...keys.map((key) => docKey(collection, key)), DELETED);
+  revalidate(docsKey(collection), ...keys.map((key) => docKey(collection, key)), DELETED, ALL_DOCS);
   return done;
 }
 

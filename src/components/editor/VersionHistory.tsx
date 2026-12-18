@@ -2,11 +2,10 @@
 
 import { RotateCcw } from "lucide-react";
 import { useState } from "react";
-import { type Version, authorLabel, restoreVersion, useVersions } from "@/lib/api/cms";
+import { type Version, restoreVersion, useVersions } from "@/lib/api/cms";
 import { type Column, DataTable } from "@/components/DataTable";
 import { StatusPill } from "@/components/ui";
-import { humanize } from "@/components/editor/SchemaForm";
-import { formatWhen } from "@/lib/format";
+import { labelOf } from "@/components/editor/fieldRules";
 
 /** An action that can't be taken back in one click: what it does, and its button. */
 export interface Confirmation {
@@ -23,7 +22,7 @@ function flatten(value: unknown, path: string, out: Map<string, string>) {
   else if (typeof value === "object") {
     const record = value as Record<string, unknown>;
     if ("asset_id" in record || ("url" in record && Object.keys(record).length === 1)) out.set(path, String(record.url ?? "File"));
-    else for (const [key, child] of Object.entries(record)) flatten(child, path ? `${path} · ${humanize(key)}` : humanize(key), out);
+    else for (const [key, child] of Object.entries(record)) flatten(child, path ? `${path} · ${labelOf(key)}` : labelOf(key), out);
   } else out.set(path, typeof value === "boolean" ? (value ? "Yes" : "No") : String(value));
   return out;
 }
@@ -77,12 +76,6 @@ export function VersionHistory({ collection, docKey, draft, live, onConfirm }: {
           <li key={`${version.number}-${version.status}`} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
             <span>
               <span className="font-medium">Version {version.number}</span> <StatusPill status={version.status} />
-              <span className="block text-xs text-neutral-500">
-                {version.status === "draft"
-                  ? `Saved ${formatWhen(version.saved_at)} by ${authorLabel(version.author, version.author_name)}`
-                  : `Published ${formatWhen(version.published_at)} by ${version.published_by ? authorLabel(version.published_by, version.published_by_name) : authorLabel(version.author, version.author_name)}`}
-                {version.note && ` · “${version.note}”`}
-              </span>
             </span>
             {version.status !== "draft" && (
               <button onClick={() => restore(version.number)} className="press flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium hover-white">

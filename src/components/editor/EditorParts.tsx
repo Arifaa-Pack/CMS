@@ -1,11 +1,11 @@
 "use client";
 
-import { ArrowDown, ArrowRight, ArrowUp, Languages, Plus, Trash2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowRight, GripVertical, Languages, Plus, Trash2 } from "lucide-react";
+import { type PointerEvent, type ReactNode, useState } from "react";
 import { FormCard } from "@/components/forms";
 import { Button, CAPS_LABEL, SegmentedControl, enterDelay } from "@/components/ui";
-import { Fields, type JsonSchema, type Lang, hasUntranslated, humanize, isMedia, resolve, typeOf } from "@/components/editor/SchemaForm";
-import { isAdvanced } from "@/components/editor/fieldRules";
+import { Fields, type JsonSchema, type Lang, isMedia, resolve, typeOf } from "@/components/editor/SchemaForm";
+import { isAdvanced, labelOf } from "@/components/editor/fieldRules";
 import { canRestore } from "@/config/roles";
 import { useCollections } from "@/lib/api/cms";
 import { useSession } from "@/store/session";
@@ -40,7 +40,7 @@ export function partsOf(root: JsonSchema, collection: string, canSeeAdvanced: bo
     const node = resolve(raw, root);
     if (!canSeeAdvanced && isAdvanced(name, node, collection) && typeOf(node) === "object" && !isMedia(node)) continue;
     const type = typeOf(node);
-    const title = node.title || humanize(name);
+    const title = labelOf(name, node);
     if (type === "object" && node.properties && !isMedia(node)) parts.push({ id: name, title, kind: "object", schema: node });
     else if (type === "array" && typeOf(resolve(node.items, root)) === "object" && !isMedia(resolve(node.items, root))) parts.push({ id: name, title, kind: "list", schema: node });
     else plain[name] = raw;
@@ -56,12 +56,8 @@ export function itemLabel(item: unknown, itemSchema: JsonSchema, index: number) 
   return label ? String(label) : `${itemSchema.title || "Item"} ${index + 1}`;
 }
 
-/** The parts as cards; a click opens one. A list shows its first items' names under its title; a part with English
- * text that has no Arabic yet is marked (team review, 19 Dec). */
-export function PartCards({ parts, english, arabic, root, collection, onOpen }: { parts: Part[]; english: Record_; arabic: Record_; root: JsonSchema; collection: string; onOpen: (part: string) => void }) {
-  const { data: collections } = useCollections();
-  const ctx = { root, lang: "ar" as const, collection, collections: collections?.map((entry) => entry.name) };
-  const isArabicMissing = (part: Part) => (part.kind === "fields" ? hasUntranslated(part.schema, english, arabic, ctx) : hasUntranslated(part.schema, english[part.id], arabic[part.id], ctx, part.id));
+/** The parts as cards; a click opens one. A list shows its first items' names under its title. */
+export function PartCards({ parts, english, root, onOpen }: { parts: Part[]; english: Record_; root: JsonSchema; onOpen: (part: string) => void }) {
   const summary = (part: Part) => {
     if (part.kind !== "list") return undefined;
     const items = Array.isArray(english[part.id]) ? (english[part.id] as unknown[]) : [];
@@ -75,7 +71,6 @@ export function PartCards({ parts, english, arabic, root, collection, onOpen }: 
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium">{part.title}</span>
             {summary(part) && <span className="mt-0.5 block truncate text-xs text-neutral-500">{summary(part)}</span>}
-            {isArabicMissing(part) && <span className="mt-1.5 inline-block rounded-full border border-black px-2 py-0.5 text-[10px] font-medium">Arabic missing</span>}
           </span>
           <ArrowRight className="size-4 shrink-0 text-neutral-400 transition-transform duration-500 group-hover:translate-x-1 group-hover:text-black" />
         </button>
@@ -95,19 +90,23 @@ interface PartFormProps {
   data: Record_;
   english: Record_;
   onChange: (next: Record_) => void;
+  /** Moves or removes a list part's items in both languages, so each Arabic item stays with its English one. */
+  onListChange: (change: (items: unknown[]) => unknown[]) => void;
   onSave: () => void;
   onCancel: () => void;
   onOpenItem: (index: number) => void;
   canSave: boolean;
-  /** Extra fields for the Details card (the position in lists). */
+  /** Extra content for the card (the position in lists, the Google preview). */
   extra?: ReactNode;
 }
 
 /** One part in a CRM form card: the language switch, its fields, then Save / Cancel. A list part lists its items. */
-export function PartForm({ part, item, root, collection, lang, onLang, data, english, onChange, onSave, onCancel, onOpenItem, canSave, extra }: PartFormProps) {
+export function PartForm({ part, item, root, collection, lang, onLang, data, english, onChange, onListChange, onSave, onCancel, onOpenItem, canSave, extra }: PartFormProps) {
   const { role } = useSession();
   const { data: collections } = useCollections();
-  const ctx = { root, lang, collection, collections: collections?.map((entry) => entry.name), canSeeAdvanced: canRestore(role) };
+  const ctx = { root, lang, collection, collections: collections?.map((entry) => entry.name), canSeeAdvanced: canRestore(role), countChars: part.id === "seo" };
+  // The item being dragged by its handle (team review, 19 Dec: drag instead of arrows).
+  const [dragged, setDragged] = useState<number | null>(null);
   const languageSwitch = (
     <div className="flex">
       <SegmentedControl options={LANGUAGES} value={lang} onChange={onLang} label="Language" />
@@ -134,10 +133,19 @@ export function PartForm({ part, item, root, collection, lang, onLang, data, eng
         </FormCard>
       );
     }
-    const move = (from: number, to: number) => {
-      const next = [...items];
-      [next[from], next[to]] = [next[to], next[from]];
-      setItems(next);
+    const move = (from: number, to: number) =>
+      onListChange((list) => {
+        const next = [...list];
+        next.splice(to, 0, ...next.splice(from, 1));
+        return next;
+      });
+    // The pointer is captured by the handle, so the row under it is found by position (works with touch too).
+    const dragOver = (event: PointerEvent) => {
+      const row = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-item]");
+      const over = row ? Number(row.dataset.item) : null;
+      if (dragged === null || over === null || over === dragged) return;
+      move(dragged, over);
+      setDragged(over);
     };
     return (
       <section className="animate-enter panel space-y-4 p-5 sm:p-6">
@@ -153,19 +161,32 @@ export function PartForm({ part, item, root, collection, lang, onLang, data, eng
         <ul className="divide-y divide-dashed divide-neutral-200">
           {count === 0 && <li className="px-3 py-6 text-center text-sm text-neutral-400">{followsEnglish ? "Add items in English first" : "Nothing here yet"}</li>}
           {Array.from({ length: count }, (_, index) => (
-            <li key={index} className="group flex items-center gap-1 rounded-2xl pr-2 transition-colors hover-white">
+            <li key={index} data-item={index} className={`group flex items-center gap-1 rounded-2xl pr-2 transition-colors hover-white ${dragged === index ? "bg-white shadow-md" : ""}`}>
               <button type="button" onClick={() => onOpenItem(index)} className="min-w-0 flex-1 px-3 py-3 text-left">
                 <span className="block truncate text-sm font-medium">{itemLabel(englishItems[index] ?? items[index], itemSchema, index)}</span>
               </button>
               {!followsEnglish && (
                 <>
-                  <button type="button" disabled={index === 0} onClick={() => move(index, index - 1)} aria-label="Move up" className="press grid size-8 place-items-center rounded-full hover-white disabled:opacity-30">
-                    <ArrowUp className="size-3.5" />
+                  <button
+                    type="button"
+                    aria-label="Drag to reorder (or use the arrow keys)"
+                    onPointerDown={(event) => (event.currentTarget.setPointerCapture(event.pointerId), setDragged(index))}
+                    onPointerMove={dragOver}
+                    onPointerUp={() => setDragged(null)}
+                    onPointerCancel={() => setDragged(null)}
+                    onKeyDown={(event) => {
+                      const to = event.key === "ArrowUp" ? index - 1 : event.key === "ArrowDown" ? index + 1 : -1;
+                      if (to < 0 || to >= count) return;
+                      event.preventDefault();
+                      move(index, to);
+                      // Rows are kept by position, so the moved item's handle is the one at its new place.
+                      event.currentTarget.closest("ul")?.querySelector<HTMLElement>(`[data-item="${to}"] [aria-label^="Drag"]`)?.focus();
+                    }}
+                    className="grid size-8 cursor-grab touch-none place-items-center rounded-full hover-white active:cursor-grabbing"
+                  >
+                    <GripVertical className="size-3.5" />
                   </button>
-                  <button type="button" disabled={index === count - 1} onClick={() => move(index, index + 1)} aria-label="Move down" className="press grid size-8 place-items-center rounded-full hover-white disabled:opacity-30">
-                    <ArrowDown className="size-3.5" />
-                  </button>
-                  <button type="button" onClick={() => setItems(items.filter((_, i) => i !== index))} aria-label="Remove" className="press grid size-8 place-items-center rounded-full hover-white">
+                  <button type="button" onClick={() => onListChange((list) => list.filter((_, i) => i !== index))} aria-label="Remove" className="press grid size-8 place-items-center rounded-full hover-white">
                     <Trash2 className="size-3.5" />
                   </button>
                 </>

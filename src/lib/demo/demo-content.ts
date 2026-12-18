@@ -37,7 +37,7 @@ function seed(collection: string, key: string, en: Record<string, unknown>, ar: 
 }
 
 const docs: Doc[] = [
-  seed("site", "site", { company_name: "Arifa Pack", phones: ["+971 00 000 0000"], emails: ["info@example.com"], hours: "Sample hours", announcement: "", theme: { colour_primary: "#000000", font_heading: "Inter" }, product_pages: false, assistant: { greeting: SAMPLE } }),
+  seed("site", "site", { company_name: "Arifa Pack", phones: ["+971 00 000 0000"], emails: ["info@example.com"], hours: "Sample hours", announcement: "", theme: { colour_primary: "#000000", font_heading: "Inter" }, site_url: "https://www.arifapack.com", product_pages: false, assistant: { greeting: SAMPLE } }),
   seed("pages", "home", { title: "Home", path: "/", seo: { title: "Home", description: SAMPLE }, blocks: [{ section_id: "top", design_id: "HM-01", heading: "Sample heading", body: SAMPLE }, { section_id: "factory", design_id: "HM-03", heading: "Sample heading", items: [{ title: "Caption 1" }, { title: "Caption 2" }] }] }, { title: "الرئيسية" }),
   seed("pages", "about", { title: "About", path: "/about", blocks: [{ section_id: "story", design_id: "AB-02", heading: "Sample heading", body: SAMPLE }] }, {}, "changed"),
   seed("pages", "contact", { title: "Contact", path: "/contact", blocks: [{ section_id: "enquiry", design_id: "CT-01", heading: "Sample heading" }] }),
