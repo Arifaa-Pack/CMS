@@ -85,7 +85,7 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
             {item.filename}
           </p>
           <p>{typeLabel(item.content_type)}</p>
-          {item.content_type.startsWith("image/") && !item.alt.en && <p className="mt-0.5 inline-block rounded-full border border-black px-2 py-0.5 text-[10px] font-medium text-black">No alt text</p>}
+          {item.content_type.startsWith("image/") && !item.alt.en && <p className="mt-0.5 text-xs font-medium text-black">No alt text</p>}
           <p>
             {sizeOf(item.size_bytes)}
             {item.width && item.height && ` · ${item.width}×${item.height}`}
@@ -111,7 +111,7 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
         </div>
       ) : (
         <button type="button" onClick={() => setIsAltOpen(true)} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
-          Alt text…
+          Alt text
         </button>
       )}
       {newName === null ? (
@@ -138,7 +138,7 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
       {isUsageOpen && <MediaUsage assetId={item.id} />}
       {deleteReason === null ? (
         <button type="button" onClick={() => setDeleteReason("")} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
-          Delete…
+          Delete
         </button>
       ) : (
         <div className="space-y-3">
@@ -209,7 +209,7 @@ export function MediaLibrary() {
       <PageHeader title="Media library" subtitle="Photos, videos and files for the website.">
         <input ref={fileInput} type="file" accept={MEDIA_ACCEPT} multiple hidden onChange={(event) => void upload(event.target.files)} />
         <Button disabled={Boolean(uploading)} onClick={() => fileInput.current?.click()}>
-          <Upload className="size-4" /> {uploading ? "Uploading…" : "Upload"}
+          <Upload className="size-4" /> {uploading ? "Uploading" : "Upload"}
         </Button>
       </PageHeader>
       <div className="mb-4 flex flex-wrap items-center gap-2">

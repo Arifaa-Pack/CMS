@@ -17,7 +17,7 @@ export function DeleteDocument({ collection, docKey, isLive }: { collection: str
   if (!isOpen) {
     return (
       <Button variant="secondary" onClick={() => setIsOpen(true)}>
-        <Trash2 className="size-4" /> Delete…
+        <Trash2 className="size-4" /> Delete
       </Button>
     );
   }
@@ -29,7 +29,7 @@ export function DeleteDocument({ collection, docKey, isLive }: { collection: str
   };
   return (
     <div className="w-full">
-      <FormCard title="Delete this item?" submitLabel={isBusy ? "Deleting…" : "Delete"} canSubmit={!isBusy} onSubmit={() => void submit()} onCancel={() => setIsOpen(false)}>
+      <FormCard title="Delete this item?" submitLabel={isBusy ? "Deleting" : "Delete"} canSubmit={!isBusy} onSubmit={() => void submit()} onCancel={() => setIsOpen(false)}>
         <p className="text-sm text-neutral-600">
           {isLive ? "It comes off the website first. " : ""}Every version is kept: the manager or the MD can restore it as a draft.
         </p>

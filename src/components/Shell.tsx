@@ -20,6 +20,8 @@ const ICONS: Record<string, LucideIcon> = {
   site: Settings, pages: FileText, families: LayoutGrid, products: Package, tour_chapters: Clapperboard, stations: Factory,
   faqs: CircleHelp, certificates: BadgeCheck, clients: Building2, industries: Award, stories: MessageSquareQuote, leadership: Users,
 };
+/** Shorter names in the sidebar, so each fits on one line. */
+const NAV_LABELS: Record<string, string> = { tour_chapters: "Factory Tour" };
 
 // No grow on hover inside the scrolling sidebar (it was clipped and jumped); only the colours fade (usability review, 18 Dec).
 const LINK = "flex shrink-0 items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors duration-200 md:rounded-xl md:py-2";
@@ -28,7 +30,7 @@ function NavLink({ href, label, icon: Icon, isActive, showLabel = false, onPick 
   return (
     <Link href={href} onClick={onPick} aria-label={label} aria-current={isActive ? "page" : undefined} className={`${LINK} ${isActive ? "bg-black text-white shadow-md" : "text-neutral-500 hover:bg-neutral-200 hover:text-black"}`}>
       <Icon className="size-4" strokeWidth={1.75} />
-      <span className={showLabel ? "" : "hidden md:inline"}>{label}</span>
+      <span className={`whitespace-nowrap ${showLabel ? "" : "hidden md:inline"}`}>{label}</span>
     </Link>
   );
 }
@@ -58,7 +60,7 @@ export function Sidebar() {
       <NavLink href="/" label="Overview" icon={LayoutDashboard} isActive={pathname === "/"} showLabel={showLabel} onPick={onPick} />
       <p className={`${SECTION} ${showLabel ? "" : "hidden md:block"}`}>Content</p>
       {collections?.map((collection) => (
-        <NavLink key={collection.name} href={collectionHref(collection)} label={collection.title} icon={ICONS[collection.name] ?? FileText} isActive={isUnder(`/content/${collection.name}`)} showLabel={showLabel} onPick={onPick} />
+        <NavLink key={collection.name} href={collectionHref(collection)} label={NAV_LABELS[collection.name] ?? collection.title} icon={ICONS[collection.name] ?? FileText} isActive={isUnder(`/content/${collection.name}`)} showLabel={showLabel} onPick={onPick} />
       ))}
       <p className={`${SECTION} ${showLabel ? "" : "hidden md:block"}`}>Files</p>
       <NavLink href="/media" label="Media library" icon={ImageIcon} isActive={pathname.startsWith("/media")} showLabel={showLabel} onPick={onPick} />
@@ -70,7 +72,7 @@ export function Sidebar() {
     <aside className="panel relative z-50 flex items-center justify-between gap-3 px-3 py-2.5 md:sticky md:top-4 md:h-[calc(100vh-2rem)] md:w-60 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:p-4 md:pt-6">
       <Link href="/" className="group flex shrink-0 items-center gap-3 md:items-end md:border-b md:border-neutral-200 md:px-3 md:pb-5">
         <BrandMark size={40} className="transition-transform duration-500 group-hover:-rotate-6" />
-        <span className="hidden text-xl leading-none font-bold tracking-tight md:inline">Arifa CMS</span>
+        <span className="hidden text-xl leading-none font-bold tracking-tight md:inline">Arifaa</span>
       </Link>
 
       {/* Phone: the page you are on, and the Menu button. */}
@@ -111,7 +113,7 @@ export function TopBar() {
   return (
     <header className="flex items-center justify-between gap-2 px-1 pt-1 pb-4 md:px-4 md:pb-5">
       <div id={PAGE_TITLE_SLOT} className="max-w-[70%] min-w-0 shrink-0" />
-      {isDemo && <span className="shrink-0 whitespace-nowrap rounded-full bg-black px-3 py-1 text-xs font-medium text-white">Sample content</span>}
+      {isDemo && <span className="shrink-0 whitespace-nowrap text-xs font-medium">Sample content</span>}
     </header>
   );
 }

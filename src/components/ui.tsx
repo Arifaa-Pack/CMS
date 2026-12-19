@@ -116,10 +116,10 @@ export function DetailList({ items }: { items: [label: string, value: ReactNode]
   );
 }
 
-/** Draft / Published / Changed (live with unpublished edits), always in words. */
+/** Draft / Published / Live (live with unpublished edits), as plain text (team review, 19 Dec). */
 export function StatusPill({ status }: { status: string }) {
-  const label = status === "changed" ? "Live, with unpublished changes" : status === "published" ? "Published" : status === "draft" ? "Draft" : status;
-  return <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${status === "published" ? "bg-black text-white" : "bg-black/5 text-neutral-700"}`}>{label}</span>;
+  const label = status === "changed" ? "Live" : status === "published" ? "Published" : status === "draft" ? "Draft" : status;
+  return <span className={`shrink-0 text-xs font-medium ${status === "draft" ? "text-neutral-500" : "text-black"}`}>{label}</span>;
 }
 
 /** A read that failed: the backend's own message. */

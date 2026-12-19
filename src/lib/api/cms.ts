@@ -36,10 +36,6 @@ const ALL_DOCS = "cms:all-docs";
 /** CMS-AUTHOR: the name when the backend sends it; a system job in words; a bare id as "a colleague". */
 const SYSTEM_AUTHORS: Record<string, string> = { "system:import-site": "Website import", "system:erp-import": "ERP import", "system:product-workbook": "CRM catalogue" };
 export const authorLabel = (id: string | null | undefined, name?: string | null) => name || (id && SYSTEM_AUTHORS[id]) || (id && !/^(user|system):/.test(id) ? id : "a colleague");
-/** 4 Dec: an ERP import in the CRM leaves a product draft with the new packing for the editor to review. */
-export const isErpDraft = (author: string | null | undefined) => author === "system:erp-import";
-/** #173 / #205 (16 Dec): a product the CRM sent (an ERP item with no website page, or one the manager added): a draft to check. */
-export const isCrmDraft = (author: string | null | undefined) => author === "system:product-workbook";
 
 const docPath = (collection: string, key: string) => ({ params: { path: { collection, key } } });
 

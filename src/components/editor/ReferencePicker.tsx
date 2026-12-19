@@ -25,7 +25,7 @@ export function LinkInput({ label, value, onChange }: { label: string; value: st
   const { options } = useChoices("pages");
   return (
     <span className="flex flex-wrap gap-2 sm:flex-nowrap">
-      <input value={value} onChange={(event) => onChange(event.target.value)} placeholder="/page or https://…" aria-label={label} className={`${INPUT} min-w-0 flex-1`} />
+      <input value={value} onChange={(event) => onChange(event.target.value)} aria-label={label} className={`${INPUT} min-w-0 flex-1`} />
       {options.length > 0 && (
         <Dropdown label={`${label}: site page`} value="" searchable={options.length > 8} options={[{ value: "", label: "Site page" }, ...options.map((option) => ({ value: pagePath(option.value), label: option.label }))]} onChange={(path) => path && onChange(path)} className={`${INPUT} w-auto shrink-0 font-semibold`} />
       )}
@@ -70,7 +70,7 @@ export function ReferenceList({ label, target, value, onChange }: { label: strin
         </ul>
       )}
       {remaining.length > 0 && (
-        <Dropdown label={label} value="" searchable={remaining.length > 8} options={[{ value: "", label: "Add…" }, ...remaining]} onChange={(next) => next && onChange([...keys, next])} className={INPUT} />
+        <Dropdown label={label} value="" searchable={remaining.length > 8} options={[{ value: "", label: "Add" }, ...remaining]} onChange={(next) => next && onChange([...keys, next])} className={INPUT} />
       )}
     </div>
   );

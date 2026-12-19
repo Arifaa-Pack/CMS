@@ -93,13 +93,12 @@ const isTranslatable = (schema: JsonSchema, root: JsonSchema): boolean => {
   return false;
 };
 
-function Label({ title, required, hint, flag, count }: { title: string; required?: boolean; hint?: string; flag?: string; count?: string }) {
+function Label({ title, hint, flag, count }: { title: string; hint?: string; flag?: string; count?: string }) {
   return (
     <span className={`mb-1.5 block px-1 ${FIELD_LABEL}`}>
       {count && <span className="float-right tracking-normal tabular-nums normal-case">{count}</span>}
       {title}
-      {required && <span className="text-black"> *</span>}
-      {flag && <span className="ml-2 rounded-full border border-black px-2 py-0.5 text-[10px] tracking-normal normal-case">{flag}</span>}
+      {flag && <span className="ml-2 font-normal tracking-normal text-neutral-500 normal-case">{flag}</span>}
       {hint && <span className="block text-[11px] font-normal tracking-normal text-neutral-400 normal-case">{hint}</span>}
     </span>
   );
@@ -110,7 +109,7 @@ function Shared() {
 }
 
 /** One field of any kind: text, number, switch, choice, date, media, group or list. */
-function Field({ name, schema: raw, value, english, required, ctx, onChange }: { name: string; schema: JsonSchema; value: Value; english: Value; required?: boolean; ctx: Ctx; onChange: (value: Value) => void }) {
+function Field({ name, schema: raw, value, english, ctx, onChange }: { name: string; schema: JsonSchema; value: Value; english: Value; ctx: Ctx; onChange: (value: Value) => void }) {
   const schema = resolve(raw, ctx.root);
   const type = typeOf(schema);
   // The section id warning is shown once, as the hint under the label.
@@ -126,7 +125,7 @@ function Field({ name, schema: raw, value, english, required, ctx, onChange }: {
     const label = title.replace(/\s*\(keys?\)/i, "");
     return (
       <div>
-        <Label title={label} required={required && !isArabic} />
+        <Label title={label} />
         {isArabic ? <Shared /> : isKeyList ? <ReferenceList label={label} target={target!} value={value} onChange={onChange} /> : <ReferenceSelect label={label} target={target!} value={value} onChange={onChange} />}
       </div>
     );
@@ -162,7 +161,7 @@ function Field({ name, schema: raw, value, english, required, ctx, onChange }: {
   if (schema.enum) {
     return (
       <label className="block">
-        <Label title={title} required={required} />
+        <Label title={title} />
         <Dropdown
           label={title}
           value={String(value ?? "")}
@@ -176,12 +175,11 @@ function Field({ name, schema: raw, value, english, required, ctx, onChange }: {
   if (type === "integer" || type === "number") {
     return (
       <label className="block">
-        <Label title={title} required={required} />
+        <Label title={title} />
         <input type="number" step={type === "integer" ? 1 : "any"} min={schema.minimum} max={schema.maximum} value={value === undefined || value === null ? "" : String(value)} onChange={(event) => onChange(event.target.value === "" ? undefined : Number(event.target.value))} className={INPUT} />
       </label>
     );
   }
-  const placeholder = isArabic && typeof english === "string" ? english : undefined;
   // D55: a section's id is the page's DOM id and the id the AI scrolls to; renaming it breaks the website.
   const hint = name === "section_id" ? "The website and the AI use this id: don't rename it" : schema.description;
   const isLong = (schema.maxLength ?? 0) > LONG_TEXT && !isLink(name, schema);
@@ -194,23 +192,23 @@ function Field({ name, schema: raw, value, english, required, ctx, onChange }: {
   if (schema.format === "date") {
     return (
       <div>
-        <Label title={title} required={required} hint={hint} />
-        <DatePicker label={title} value={text} onChange={(next) => onChange(next || undefined)} className={INPUT} />
+        <Label title={title} hint={hint} />
+        <DatePicker label={title} placeholder="" value={text} onChange={(next) => onChange(next || undefined)} className={INPUT} />
       </div>
     );
   }
   return (
     <label className="block">
-      <Label title={title} required={required && !isArabic} hint={hint} flag={isNotTranslated ? "Not translated" : undefined} count={ctx.countChars && schema.maxLength ? `${text.length} / ${schema.maxLength}` : undefined} />
+      <Label title={title} hint={hint} flag={isNotTranslated ? "Not translated" : undefined} count={ctx.countChars && schema.maxLength ? `${text.length} / ${schema.maxLength}` : undefined} />
       {isLink(name, schema) && !isArabic ? (
         <LinkInput label={title} value={text} onChange={onChange} />
       ) : schema["x-format"] === "rich-text" ? (
-        <RichTextField value={text} dir={rtl} placeholder={placeholder} maxLength={schema.maxLength} onChange={onChange} />
+        <RichTextField value={text} dir={rtl} maxLength={schema.maxLength} onChange={onChange} />
       ) : isLong ? (
-        <textarea dir={rtl} rows={2} value={text} placeholder={placeholder} maxLength={schema.maxLength} onChange={(event) => onChange(event.target.value)} className={`${TEXTAREA} max-h-80 min-h-16 field-sizing-content`} />
+        <textarea dir={rtl} rows={2} value={text} maxLength={schema.maxLength} onChange={(event) => onChange(event.target.value)} className={`${TEXTAREA} max-h-80 min-h-16 field-sizing-content`} />
       ) : (
         <span className="relative block">
-          <input dir={rtl} value={text} readOnly={isLocked} placeholder={placeholder} maxLength={schema.maxLength} aria-invalid={Boolean(problem)} onChange={(event) => onChange(event.target.value)} className={`${INPUT} ${isColour ? "pr-11" : ""} ${problem ? "border-black ring-2 ring-black/20" : ""} ${isLocked ? "cursor-not-allowed text-neutral-500" : ""}`} />
+          <input dir={rtl} value={text} readOnly={isLocked} maxLength={schema.maxLength} aria-invalid={Boolean(problem)} onChange={(event) => onChange(event.target.value)} className={`${INPUT} ${isColour ? "pr-11" : ""} ${problem ? "border-black ring-2 ring-black/20" : ""} ${isLocked ? "cursor-not-allowed text-neutral-500" : ""}`} />
           {/* A colour code shows its colour; an unknown code just leaves the dot empty. */}
           {isColour && <span aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-6 -translate-y-1/2 rounded-full border border-black/10 shadow-inner" style={{ background: text.trim() || undefined }} />}
         </span>
@@ -226,7 +224,7 @@ export function Fields({ schema, value, english, ctx, onChange }: { schema: Json
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
   const record = (value && typeof value === "object" ? value : {}) as Record<string, Value>;
   const englishRecord = (english && typeof english === "object" ? english : {}) as Record<string, Value>;
-  const field = (name: string, child: JsonSchema) => <Field name={name} schema={child} value={record[name]} english={englishRecord[name]} required={schema.required?.includes(name)} ctx={ctx} onChange={(next) => onChange({ ...record, [name]: next })} />;
+  const field = (name: string, child: JsonSchema) => <Field name={name} schema={child} value={record[name]} english={englishRecord[name]} ctx={ctx} onChange={(next) => onChange({ ...record, [name]: next })} />;
   const entries = Object.entries(schema.properties ?? {});
   // A new section still needs its id, so an empty one stays with the other fields.
   const isTechnical = ([name, child]: [string, JsonSchema]) => isAdvanced(name, resolve(child, ctx.root), ctx.collection) && !(name === "section_id" && !englishRecord[name]);

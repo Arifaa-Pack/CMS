@@ -24,7 +24,6 @@ function WordsInput({ label, words, dir, onChange }: { label: string; words: str
       dir={dir}
       value={text}
       aria-label={label}
-      placeholder="Words, separated by commas"
       onChange={(event) => {
         setText(event.target.value);
         onChange(event.target.value.split(",").map((word) => word.trim()).filter(Boolean));
@@ -86,7 +85,7 @@ export function MapField({ title, isWordLists, value, onChange }: { title: strin
         );
       })}
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <input value={newKey} onChange={(event) => setNewKey(event.target.value)} onKeyDown={(event) => event.key === "Enter" && (event.preventDefault(), add())} placeholder="New name, e.g. colour_primary" aria-label={`New ${title} name`} className={`${INPUT} max-w-64`} />
+        <input value={newKey} onChange={(event) => setNewKey(event.target.value)} onKeyDown={(event) => event.key === "Enter" && (event.preventDefault(), add())} aria-label={`New ${title} name`} className={`${INPUT} max-w-64`} />
         <button type="button" onClick={add} disabled={!newKey.trim()} className="press flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-neutral-600 hover-white hover:text-black disabled:opacity-40">
           <Plus className="size-3.5" /> Add
         </button>
