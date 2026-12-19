@@ -243,7 +243,7 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
             part.id === "seo" ? (
               <SeoPreview address={`${host}${lang === "ar" ? "/ar" : ""}${websitePathOf(collection, docKey, english, website.productPages) ?? ""}`} title={seoText("title") || titleOf(english, docKey)} description={seoText("description")} />
             ) : (
-              !isSingle && part.id === MAIN_PART && <TextInput label="Order In Lists" type="number" min={0} step={1} value={sortOrder} onChange={(event) => setSortOrder(Number(event.target.value) || 0)} className="max-w-40" />
+              !isSingle && part.id === MAIN_PART && <TextInput label="Order In Lists" type="number" min={0} step={1} value={sortOrder || ""} placeholder="0" onChange={(event) => setSortOrder(Number(event.target.value) || 0)} className="max-w-40" />
             )
           }
         />
