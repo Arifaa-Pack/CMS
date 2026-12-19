@@ -22,6 +22,7 @@ import {
   verifyAppCode,
   verifyEmailCode,
 } from "@/lib/api/auth";
+import { useStoredState } from "@/hooks/useRemembered";
 import { GlassBackdrop } from "@/components/GlassBackdrop";
 import { BrandMark } from "@/components/BrandMark";
 
@@ -202,7 +203,7 @@ export function LoginScreen() {
                 {isBusy ? "Sending…" : "Send code to my email"}
               </button>
             )}
-            {!step.challenge.methods.includes("totp") && <p className="text-center text-xs text-neutral-400">Set up the authenticator app after signing in</p>}
+            {!step.challenge.methods.includes("totp") && <AuthenticatorHint />}
             {message && <p className="text-sm font-medium">{message}</p>}
             <button type="button" onClick={() => goTo({ name: "SIGN_IN" })} className={`${LINK} mx-auto block text-sm! font-bold! text-black!`}>
               Back
@@ -263,5 +264,20 @@ export function LoginScreen() {
         )}
       </div>
     </main>
+  );
+}
+
+/** The authenticator tip, shown until the user closes it once (19 Dec usability walk-through): after that it
+ *  stays out of the way at every sign-in. The CRM's Account page holds the setup; the e-mailed code keeps the same rights (#333). */
+function AuthenticatorHint() {
+  const [seen, setSeen] = useStoredState("cms:authenticator-hint-seen", false);
+  if (seen) return null;
+  return (
+    <p className="text-center text-xs text-neutral-500">
+      Tip: you can add an authenticator app in the CRM, under Account.{" "}
+      <button type="button" onClick={() => setSeen(true)} className="font-semibold text-black underline">
+        Got it
+      </button>
+    </p>
   );
 }

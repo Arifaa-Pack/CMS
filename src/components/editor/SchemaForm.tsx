@@ -9,6 +9,7 @@ import { Dropdown } from "@/components/Dropdown";
 import { DatePicker } from "@/components/DatePicker";
 import { LinkInput, ReferenceList, ReferenceSelect } from "@/components/editor/ReferencePicker";
 import { formatError, formatRuleOf, humanize, isAdvanced, labelOf, referenceOf } from "@/components/editor/fieldRules";
+import { RichTextField, richTextProblem } from "@/components/editor/RichTextField";
 
 /**
  * Draws an edit form from a content type's JSON Schema (GET /v1/cms/collections), so a new field or type on the
@@ -27,6 +28,10 @@ export type JsonSchema = {
   items?: JsonSchema;
   enum?: unknown[];
   format?: string;
+  /** The backend's display hint (#353, #354): rich-text, color, time, date or path. */
+  "x-format"?: string;
+  /** The backend marks a technical field (shown to the manager and the MD under "Advanced"). */
+  "x-admin"?: boolean;
   maxLength?: number;
   minimum?: number;
   maximum?: number;
@@ -56,16 +61,20 @@ const LONG_TEXT = 200;
 /** A link is one line, however long it may be. */
 export const isLink = (name: string, schema: JsonSchema) => /(^|_)(link|url|href)$/.test(name) || schema.format === "uri";
 
-/** Follows $ref (to $defs / definitions) and takes the non-null branch of anyOf / oneOf. */
+/** Follows $ref (to $defs / definitions) and takes the non-null branch of anyOf / oneOf. The field's own hints
+ * (x-format, x-admin) sit beside the anyOf on an optional field, so they are kept. */
 export function resolve(schema: JsonSchema | undefined, root: JsonSchema): JsonSchema {
   let node = schema ?? {};
   for (let depth = 0; depth < 10; depth++) {
+    const format = node["x-format"];
+    const admin = node["x-admin"];
     if (node.$ref) {
       const name = node.$ref.split("/").pop() ?? "";
-      node = { ...(root.$defs?.[name] ?? root.definitions?.[name] ?? {}), title: node.title ?? root.$defs?.[name]?.title, description: node.description };
+      const target = root.$defs?.[name] ?? root.definitions?.[name] ?? {};
+      node = { ...target, title: node.title ?? target.title, description: node.description, "x-format": format ?? target["x-format"], "x-admin": admin ?? target["x-admin"] };
     } else if (node.anyOf || node.oneOf) {
       const branch = (node.anyOf ?? node.oneOf)!.find((option) => option.type !== "null") ?? {};
-      node = { ...branch, title: node.title ?? branch.title, description: node.description ?? branch.description };
+      node = { ...branch, title: node.title ?? branch.title, description: node.description ?? branch.description, "x-format": format ?? branch["x-format"], "x-admin": admin ?? branch["x-admin"] };
     } else break;
   }
   return node;
@@ -78,7 +87,7 @@ export const isMedia = (schema: JsonSchema) => typeOf(schema) === "object" && Bo
 const isTranslatable = (schema: JsonSchema, root: JsonSchema): boolean => {
   const node = resolve(schema, root);
   const type = typeOf(node);
-  if (type === "string") return !node.enum && node.format !== "date" && node.format !== "date-time" && node.format !== "uri";
+  if (type === "string") return !node.enum && node.format !== "date" && node.format !== "date-time" && node.format !== "uri" && !["color", "time", "date", "path"].includes(node["x-format"] ?? "");
   if (type === "array") return isTranslatable(node.items ?? {}, root);
   if (type === "object") return !isMedia(node) && Object.values(node.properties ?? {}).some((child) => isTranslatable(child, root));
   return false;
@@ -195,6 +204,8 @@ function Field({ name, schema: raw, value, english, required, ctx, onChange }: {
       <Label title={title} required={required && !isArabic} hint={hint} flag={isNotTranslated ? "Not translated" : undefined} count={ctx.countChars && schema.maxLength ? `${text.length} / ${schema.maxLength}` : undefined} />
       {isLink(name, schema) && !isArabic ? (
         <LinkInput label={title} value={text} onChange={onChange} />
+      ) : schema["x-format"] === "rich-text" ? (
+        <RichTextField value={text} dir={rtl} placeholder={placeholder} maxLength={schema.maxLength} onChange={onChange} />
       ) : isLong ? (
         <textarea dir={rtl} rows={2} value={text} placeholder={placeholder} maxLength={schema.maxLength} onChange={(event) => onChange(event.target.value)} className={`${TEXTAREA} max-h-80 min-h-16 field-sizing-content`} />
       ) : (
@@ -242,7 +253,7 @@ export function Fields({ schema, value, english, ctx, onChange }: { schema: Json
             );
           }
           const node = resolve(child, ctx.root);
-          const isWide = ["object", "array"].includes(typeOf(node)) || ((node.maxLength ?? 0) > LONG_TEXT && !isLink(name, node));
+          const isWide = ["object", "array"].includes(typeOf(node)) || node["x-format"] === "rich-text" || ((node.maxLength ?? 0) > LONG_TEXT && !isLink(name, node));
           return (
             <div key={name} className={isWide ? "md:col-span-2" : undefined}>
               {field(name, child)}
@@ -388,7 +399,7 @@ export function formatProblems(raw: JsonSchema, value: Value, root: JsonSchema, 
   const type = typeOf(node);
   if (type === "object" && node.properties && value && typeof value === "object") return Object.entries(node.properties).flatMap(([key, child]) => formatProblems(child, (value as Record<string, Value>)[key], root, key));
   if (type === "array" && Array.isArray(value)) return value.flatMap((item) => formatProblems(node.items ?? {}, item, root, name));
-  return formatError(name, node, value) ? [labelOf(name, node)] : [];
+  return formatError(name, node, value) || (node["x-format"] === "rich-text" && richTextProblem(value)) ? [labelOf(name, node)] : [];
 }
 
 /** Drops empty text and empty groups, so a cleared field is removed (Arabic then falls back to English). */

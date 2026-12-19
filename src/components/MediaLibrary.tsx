@@ -3,7 +3,8 @@
 import { RotateCcw, SearchX, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { canRestore } from "@/config/roles";
-import { MEDIA_ACCEPT, type MediaItem, deleteMedia, restoreMedia, saveAlt, uploadMedia, useMedia } from "@/lib/api/cms";
+import Link from "next/link";
+import { MEDIA_ACCEPT, type MediaItem, authorLabel, deleteMedia, renameMedia, restoreMedia, saveAlt, uploadMedia, useDeletedMedia, useMedia, useMediaUsage } from "@/lib/api/cms";
 import { useSession } from "@/store/session";
 import { TextInput } from "@/components/forms";
 import { MediaThumb, VideoPlayer } from "@/components/editor/MediaField";
@@ -41,6 +42,28 @@ function typeLabel(contentType: string): string {
 
 const sizeOf = (bytes: number) => (bytes >= 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
+const STATUS_WORDS = { draft: "draft", published: "live", changed: "live, with changes" } as const;
+
+/** #355 (19 Dec): the documents that use this file (draft or live) and where, so nobody deletes a photo blind. */
+function MediaUsage({ assetId }: { assetId: string }) {
+  const { data: uses, error } = useMediaUsage(assetId);
+  if (error && !uses) return <p className="text-xs text-neutral-500">Couldn’t load where it’s used.</p>;
+  if (!uses) return <p className="text-xs text-neutral-400">Looking…</p>;
+  if (uses.length === 0) return <p className="text-xs text-neutral-500">Not used on any page.</p>;
+  return (
+    <ul className="space-y-1 text-xs">
+      {uses.map((use) => (
+        <li key={`${use.collection}:${use.key}`}>
+          <Link href={`/content/${use.collection}/${encodeURIComponent(use.key)}`} className="font-medium underline">
+            {use.title}
+          </Link>
+          <span className="text-neutral-500"> · {use.collection} · {STATUS_WORDS[use.status]}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** One file: preview, details and its alt text per language (what the picture shows, for screen readers and search). */
 function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number; onDeleted: (item: MediaItem) => void }) {
   const [altEn, setAltEn] = useState(item.alt.en ?? "");
@@ -49,6 +72,9 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
   const [altAr, setAltAr] = useState(item.alt.ar ?? "");
   // The alt text form opens on click, so the cards stay short.
   const [isAltOpen, setIsAltOpen] = useState(false);
+  const [isUsageOpen, setIsUsageOpen] = useState(false);
+  const [newName, setNewName] = useState<string | null>(null);
+  const nameProblem = newName !== null && /[/\\]/.test(newName) ? "No / or \\ in a file name" : null;
   const isChanged = altEn !== (item.alt.en ?? "") || altAr !== (item.alt.ar ?? "");
   return (
     <li className="animate-enter lift panel space-y-3 p-4" style={enterDelay(index)}>
@@ -88,6 +114,28 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
           Alt text…
         </button>
       )}
+      {newName === null ? (
+        <button type="button" onClick={() => setNewName(item.filename)} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
+          Rename…
+        </button>
+      ) : (
+        <div className="space-y-3">
+          <TextInput label="File name" autoFocus value={newName} maxLength={255} onChange={(event) => setNewName(event.target.value)} />
+          {nameProblem && <p className="px-1 text-xs font-medium">{nameProblem}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={!newName.trim() || newName.trim() === item.filename || Boolean(nameProblem)} onClick={() => void renameMedia(item, newName).then((saved) => saved && setNewName(null))}>
+              Save
+            </Button>
+            <Button variant="secondary" onClick={() => setNewName(null)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      <button type="button" aria-expanded={isUsageOpen} onClick={() => setIsUsageOpen((open) => !open)} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
+        Where it’s used
+      </button>
+      {isUsageOpen && <MediaUsage assetId={item.id} />}
       {deleteReason === null ? (
         <button type="button" onClick={() => setDeleteReason("")} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
           Delete…
@@ -96,6 +144,7 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
         <div className="space-y-3">
           <p className={CAPS_LABEL}>Delete this file?</p>
           <p className="text-xs text-neutral-500">Pages that use it keep it. The manager or the MD can restore it.</p>
+          <MediaUsage assetId={item.id} />
           <TextInput label="Reason" autoFocus value={deleteReason} onChange={(event) => setDeleteReason(event.target.value)} maxLength={500} />
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => void deleteMedia(item, deleteReason).then((deleted) => deleted && onDeleted(item))}>Delete</Button>
@@ -126,8 +175,11 @@ export function MediaLibrary() {
   const shown = sortBy === "SIZE" ? [...filtered].sort((a, b) => b.size_bytes - a.size_bytes) : sortBy === "NAME" ? [...filtered].sort((a, b) => a.filename.localeCompare(b.filename)) : filtered;
   const paging = usePaging(shown, PAGE_SIZE, "cms:media");
   const { role } = useSession();
-  // The API has no list of deleted files, so the ones deleted here stay restorable until the page is left.
+  // #355 (19 Dec): the manager and the MD see every deleted file from the API; anyone else sees the ones they
+  // deleted on this page (they can't restore).
   const [recentlyDeleted, setRecentlyDeleted] = useState<MediaItem[]>([]);
+  const { data: deletedFiles } = useDeletedMedia(canRestore(role));
+  const [isDeletedOpen, setIsDeletedOpen] = useState(false);
   const restore = (item: MediaItem) => void restoreMedia(item).then((restored) => restored && setRecentlyDeleted((current) => current.filter((entry) => entry.id !== item.id)));
 
   const upload = async (files: FileList | null) => {
@@ -190,7 +242,33 @@ export function MediaLibrary() {
           </div>
         </div>
       )}
-      {recentlyDeleted.length > 0 && (
+      {canRestore(role) && deletedFiles && deletedFiles.length > 0 && (
+        <section className="animate-enter panel mb-4 space-y-2 p-4">
+          <button type="button" aria-expanded={isDeletedOpen} onClick={() => setIsDeletedOpen((open) => !open)} className={`press flex w-full items-center justify-between text-left ${CAPS_LABEL}`}>
+            Deleted files ({deletedFiles.length})
+            <span className="text-xs font-medium tracking-normal normal-case">{isDeletedOpen ? "Hide" : "Show"}</span>
+          </button>
+          {isDeletedOpen && (
+            <ul className="divide-y divide-dashed divide-neutral-200">
+              {deletedFiles.map((item) => (
+                <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                  <span className="min-w-0">
+                    <span className="block truncate">{item.filename}</span>
+                    <span className="block text-xs text-neutral-500">
+                      Deleted {new Date(item.deleted_at).toLocaleDateString()} by {authorLabel(item.deleted_by, item.deleted_by_name)}
+                      {item.delete_reason ? ` · ${item.delete_reason}` : ""}
+                    </span>
+                  </span>
+                  <Button variant="secondary" className="h-8 px-3 text-xs" onClick={() => restore(item)}>
+                    <RotateCcw className="size-3.5" /> Restore
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+      {!canRestore(role) && recentlyDeleted.length > 0 && (
         <section className="animate-enter panel mb-4 space-y-2 p-4">
           <p className={CAPS_LABEL}>Deleted just now</p>
           {!canRestore(role) && <p className="text-xs text-neutral-500">The manager or the MD can restore these.</p>}

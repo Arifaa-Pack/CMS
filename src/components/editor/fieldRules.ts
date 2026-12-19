@@ -11,7 +11,7 @@ export const humanize = (key: string) => key.replace(/_/g, " ").replace(/^\w/, (
 /** Readable names for short or raw field names ("Moq text", "Qty"); they win over the schema's title. */
 const LABELS: Record<string, string> = {
   moq: "Minimum order", moq_text: "Minimum order", min_qty: "Minimum quantity", max_qty: "Maximum quantity",
-  qty: "Packing", pcs: "Pieces", carton_qty: "Units per carton", ref: "Reference",
+  pcs: "Pieces", carton_qty: "Units per carton", ref: "Reference",
   seo: "SEO", faqs: "FAQs", erp_match: "ERP match words", section_id: "Section id",
   site_url: "Website address", lat: "Latitude", lng: "Longitude",
 };
@@ -32,7 +32,7 @@ const ADVANCED = new Set([
 const ADVANCED_IN: Record<string, string[]> = { industries: ["label", "short", "short_name"] };
 
 export const isAdvanced = (name: string, schema: JsonSchema, collection?: string) =>
-  Boolean((schema as { "x-admin"?: boolean })["x-admin"]) || ADVANCED.has(name) || Boolean(collection && ADVANCED_IN[collection]?.includes(name));
+  Boolean(schema["x-admin"]) || ADVANCED.has(name) || Boolean(collection && ADVANCED_IN[collection]?.includes(name));
 
 /** Field names that hold keys of a type with another name. */
 const REFERENCE_ALIASES: Record<string, string> = { product_kit: "products", kit: "products", packaging: "products" };
@@ -57,10 +57,12 @@ const DATE: FormatRule = { test: /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
 
 /** The format a text field must have, from its name or its schema format; null for free text. */
 export function formatRuleOf(name: string, schema: JsonSchema): FormatRule | null {
-  if (schema.format === "date") return DATE;
-  if (schema.format === "time" || /(^|_)(time|opens|closes)$/.test(name)) return TIME;
-  if (/colou?r$/.test(name)) return COLOUR;
-  if (/(^|_)paths?$/.test(name)) return PATH;
+  // The backend's x-format (#353) comes first; the names below cover fields it doesn't mark.
+  const hint = schema["x-format"];
+  if (hint === "date" || schema.format === "date") return DATE;
+  if (hint === "time" || schema.format === "time" || /(^|_)(time|opens|closes)$/.test(name)) return TIME;
+  if (hint === "color" || /colou?r$/.test(name)) return COLOUR;
+  if (hint === "path" || /(^|_)paths?$/.test(name)) return PATH;
   return null;
 }
 

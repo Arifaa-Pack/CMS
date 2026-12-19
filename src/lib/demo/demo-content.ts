@@ -44,7 +44,7 @@ const docs: Doc[] = [
   ...["containers", "foil", "platters", "cups-trays", "pots", "microwave", "cutlery", "cling-film"].map((key, index) =>
     Object.assign(seed("families", key, { name: key.replace("-", " & ").replace(/^\w/, (letter) => letter.toUpperCase()), blurb: SAMPLE, synonyms: key === "containers" ? { en: ["takeaway box", "food container"], ar: ["علبة طعام"] } : {} }), { sort_order: index }),
   ),
-  seed("products", "ac-8325", { family: "containers", ref: "8325", code: "AC-1", name: "Sample container 8325", qty: "Sample packing", range: "trade", short_description: SAMPLE, oven: true, freezer: true, applications: [], photos: [{ asset_id: "media-1" }] }),
+  seed("products", "ac-8325", { family: "containers", ref: "8325", code: "AC-1", name: "Sample container 8325", specs: { pieces_per_carton: "Sample packing", units_per_carton: "Sample cartons" }, range: "trade", short_description: SAMPLE, oven: true, freezer: true, applications: [], photos: [{ asset_id: "media-1" }] }),
   seed("products", "foil-45-blue", { family: "foil", ref: "45", name: "Sample foil roll 45 cm", range: "self", short_description: SAMPLE }, {}, "draft"),
   seed("tour_chapters", "arrival", { title: "Arrival", seconds: 0, family: "containers" }),
   seed("stations", "material-in", { title: "Material in", text: SAMPLE }),
@@ -60,7 +60,7 @@ const docs: Doc[] = [
 {
   const product = docs.find((doc) => doc.collection === "products" && doc.key === "ac-8325")!;
   const data = structuredClone(product.published!.data) as Data;
-  data.en = { ...data.en, qty: "6 units of 1000 pcs" };
+  data.en = { ...data.en, specs: { ...(data.en?.specs as Record<string, unknown>), pieces_per_carton: "1 x 1000 pcs" } };
   product.draft = { ...version(2, data, "draft", "system:erp-import"), note: "Packing from the ERP import" };
 }
 
@@ -73,7 +73,7 @@ const media: Schemas["MediaOut"][] = [
 // ---------- Deleted (always soft, 4 Dec) ----------
 
 const deletedDocs: { doc: Doc; info: Schemas["DeletedDocumentOut"] }[] = [];
-const deletedMedia: Schemas["MediaOut"][] = [];
+const deletedMedia: Schemas["DeletedMediaOut"][] = [];
 
 function softDelete(doc: Doc, author: string, reason: unknown) {
   // A live page first comes off the website; every version is kept.
@@ -96,6 +96,12 @@ const titleOf = (doc: Doc) => {
   return String(en.title ?? en.name ?? en.question ?? en.company_name ?? doc.key);
 };
 const statusOf = (doc: Doc) => (doc.draft && doc.published ? "changed" : doc.draft ? "draft" : "published");
+/** #355 (19 Dec): the list's thumbnail, editor and missing-Arabic mark, as the backend sends them. */
+function listExtras(doc: Doc) {
+  const data = (doc.draft ?? doc.published)?.data ?? {};
+  const photo = ((data.en as Body | undefined)?.photos as { asset_id?: string }[] | undefined)?.[0]?.asset_id;
+  return { created_by: "Sample", updated_by: doc.draft?.author ?? doc.published?.author ?? null, thumbnail: media.find((item) => item.id === photo)?.src ?? null, missing_arabic: Object.keys((data.ar as Body | undefined) ?? {}).length === 0 };
+}
 const find = (collection: string, key: string) => docs.find((doc) => doc.collection === collection && doc.key === decodeURIComponent(key));
 const docOut = (doc: Doc) => ({ collection: doc.collection, key: doc.key, sort_order: doc.sort_order, updated_at: doc.updated_at, draft: doc.draft, published: doc.published });
 /** A version without its content (VersionSummary). */
@@ -128,7 +134,7 @@ function saveDraft([collection, key]: string[], body: Body, author: string) {
 export const CONTENT_ROUTES: [string, RegExp, Handler][] = [
   ["GET", /^\/v1\/cms\/collections$/, () => json(SAMPLE_COLLECTIONS)],
   ["GET", /^\/v1\/cms\/collections\/([^/]+)$/, ([collection]) =>
-    json(docs.filter((doc) => doc.collection === collection).sort((a, b) => a.sort_order - b.sort_order).map((doc) => ({ key: doc.key, title: titleOf(doc), sort_order: doc.sort_order, updated_at: doc.updated_at, status: statusOf(doc), published_version: doc.published?.number ?? null, draft_revision: doc.draft?.revision ?? null })))],
+    json(docs.filter((doc) => doc.collection === collection).sort((a, b) => a.sort_order - b.sort_order).map((doc) => ({ key: doc.key, title: titleOf(doc), sort_order: doc.sort_order, updated_at: doc.updated_at, status: statusOf(doc), published_version: doc.published?.number ?? null, draft_revision: doc.draft?.revision ?? null, ...listExtras(doc) })))],
   ["GET", /^\/v1\/cms\/collections\/([^/]+)\/([^/]+)$/, withDoc((doc) => json(docOut(doc)))],
   ["PUT", /^\/v1\/cms\/collections\/([^/]+)\/([^/]+)$/, (params, body, _, author) => saveDraft(params, body, author)],
   ["POST", /^\/v1\/cms\/collections\/([^/]+)\/([^/]+)\/publish$/, (params, body, __, author) =>
@@ -204,22 +210,71 @@ export const CONTENT_ROUTES: [string, RegExp, Handler][] = [
     if (isBadSize(body.width) || isBadSize(body.height)) return problem(422, "width / height: must be between 1 and 20000, or empty");
     return item ? json(Object.assign(item, { width: body.width ?? null, height: body.height ?? null })) : problem(404, "Media not found");
   }],
-  ["DELETE", /^\/v1\/cms\/media\/([^/]+)$/, ([id]) => {
+  ["DELETE", /^\/v1\/cms\/media\/([^/]+)$/, ([id], _, query) => {
     const index = media.findIndex((entry) => entry.id === id);
     if (index === -1) return problem(404, "Media not found");
     const [item] = media.splice(index, 1);
-    deletedMedia.push(item);
+    deletedMedia.unshift({ ...item, deleted_at: now(), deleted_by: "user:sample", deleted_by_name: "You", delete_reason: query.get("reason") });
     return json(item);
   }],
   ["POST", /^\/v1\/cms\/media\/([^/]+)\/restore$/, ([id]) => {
     const index = deletedMedia.findIndex((entry) => entry.id === id);
     if (index === -1) return problem(404, "Not a deleted file");
-    const [item] = deletedMedia.splice(index, 1);
+    const [gone] = deletedMedia.splice(index, 1);
+    const item: Schemas["MediaOut"] = { id: gone.id, src: gone.src, filename: gone.filename, content_type: gone.content_type, size_bytes: gone.size_bytes, width: gone.width, height: gone.height, alt: gone.alt, created_at: gone.created_at };
     media.unshift(item);
     return json(item);
   }],
   ["PATCH", /^\/v1\/cms\/media\/([^/]+)$/, ([id], body) => {
     const item = media.find((entry) => entry.id === id);
-    return item ? json(Object.assign(item, { alt: body.alt })) : problem(404, "Media not found");
+    if (!item) return problem(404, "Media not found");
+    if (body.alt) item.alt = body.alt as Record<string, string>;
+    if (typeof body.filename === "string" && body.filename.trim()) item.filename = body.filename.trim();
+    return json(item);
   }],
+  // #355 (19 Dec): the files deleted from the library, where a file is used, search, order, bulk and one version.
+  ["GET", /^\/v1\/cms\/media\/deleted$/, () => json(deletedMedia)],
+  ["GET", /^\/v1\/cms\/media\/([^/]+)\/usage$/, ([id]) =>
+    json(docs.filter((doc) => JSON.stringify([doc.draft?.data, doc.published?.data]).includes(`"${id}"`)).map((doc) => ({ collection: doc.collection, key: doc.key, title: titleOf(doc), status: statusOf(doc), fields: ["en.photos.0"] })))],
+  ["GET", /^\/v1\/cms\/search$/, (_, __, query) => {
+    const words = (query.get("q") ?? "").trim().toLowerCase();
+    if (words.length < 2) return problem(422, "q: at least 2 characters");
+    return json(docs.filter((doc) => `${doc.key} ${JSON.stringify((doc.draft ?? doc.published)?.data ?? {})}`.toLowerCase().includes(words)).slice(0, 50).map((doc) => ({ collection: doc.collection, key: doc.key, title: titleOf(doc), status: statusOf(doc) })));
+  }],
+  ["PUT", /^\/v1\/cms\/order\/([^/]+)$/, ([collection], body) => {
+    const keys = Array.isArray(body.keys) ? body.keys.map(String) : [];
+    const rest = docs.filter((doc) => doc.collection === collection && !keys.includes(doc.key)).sort((a, b) => a.sort_order - b.sort_order).map((doc) => doc.key);
+    const order = [...keys, ...rest];
+    order.forEach((key, index) => {
+      const doc = find(collection, key);
+      if (doc) doc.sort_order = index * 10;
+    });
+    return json({ collection, keys: order });
+  }],
+  ["POST", /^\/v1\/cms\/collections\/([^/]+)\/bulk$/, ([collection], body, _, author) => {
+    const done: string[] = [];
+    const refused: { key: string; reason: string; detail: string }[] = [];
+    for (const key of Array.isArray(body.keys) ? body.keys.map(String) : []) {
+      const doc = find(collection, key);
+      if (!doc) refused.push({ key, reason: "cms_not_found", detail: "Not found" });
+      else if (body.action === "publish" && !doc.draft) refused.push({ key, reason: "cms_no_draft", detail: "There is no draft to publish" });
+      else {
+        if (body.action === "publish" && doc.draft) {
+          doc.history.forEach((item) => item.status === "published" && (item.status = "archived"));
+          const live: Version = { ...doc.draft, status: "published", published_at: now(), published_by: author, note: null };
+          Object.assign(doc, { published: live, draft: null, updated_at: now() });
+          doc.history.unshift(live);
+        } else if (body.action === "unpublish") {
+          if (doc.published) doc.published.status = "archived";
+          Object.assign(doc, { published: null, updated_at: now() });
+        } else if (body.action === "delete") softDelete(doc, author, body.reason);
+        done.push(key);
+      }
+    }
+    return json({ done, refused });
+  }],
+  ["GET", /^\/v1\/cms\/collections\/([^/]+)\/([^/]+)\/versions\/(\d+)$/, withDoc((doc, _, number) => {
+    const found = [...(doc.draft ? [doc.draft] : []), ...doc.history].find((item) => item.number === number);
+    return found ? json(found) : problem(404, "Version not found");
+  })],
 ];

@@ -295,6 +295,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Backups
+         * @description §9.3 / BE-12: who can cover the caller's deals while they are away: the active salespeople and
+         *     managers (the rule `PUT /v1/users/{id}/availability` checks), never the caller; for any signed-in
+         *     staff member, so a salesperson picks a backup without the users list (admin, manager and MD only).
+         */
+        get: operations["backups_v1_users_backups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users/{user_id}": {
         parameters: {
             query?: never;
@@ -496,6 +518,28 @@ export interface paths {
         get: operations["timeline_v1_deals__deal_id__timeline_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deals/{deal_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Note
+         * @description BE-29 (19 Dec): an internal note on the deal (the salesperson on their own deals, the manager, the
+         *     MD): a timeline line of kind `note` with its author and time. Never sent to the buyer, never given to
+         *     the AI (the AI does not read the timeline) and never translated. 422 `empty_note` for blank text.
+         */
+        post: operations["add_note_v1_deals__deal_id__notes_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1292,8 +1336,33 @@ export interface paths {
         /**
          * Inbox
          * @description Open cards with SLA timers, oldest due first. A salesperson sees the cards of their own deals.
+         *     BE-22 (19 Dec): narrowed by `type`, `assigned_to`, `escalated` (true: escalated to the manager; false:
+         *     not) and `q` (the buyer's words or their English translation); the same visibility. BE-21: the next
+         *     page is `offset` (the number of cards already shown); `GET /change-requests/counts` gives the
+         *     totals. The answer stays a list.
          */
         get: operations["inbox_v1_change_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/change-requests/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Counts
+         * @description BE-21 (19 Dec): how many open and closed cards the list has with these filters (the same filters
+         *     and visibility as the list), for the tab counts and the pager.
+         */
+        get: operations["counts_v1_change_requests_counts_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1442,6 +1511,28 @@ export interface paths {
          *     back unchanged. 422 `closes_itself` for a kind the CRM closes when the work is done.
          */
         post: operations["task_done_v1_tasks__task_id__done_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tasks/done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tasks Done
+         * @description BE-32 (frontend, 19 Dec): "Mark N done" in one call. Each task follows the rules of
+         *     `POST /tasks/{task_id}/done`; one refused task never stops the others. Answers which were done and
+         *     which were refused, with the reason.
+         */
+        post: operations["tasks_done_v1_tasks_done_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1601,6 +1692,27 @@ export interface paths {
          * @description Manager or admin: set the quantity on hand of a product or material (logged).
          */
         put: operations["set_stock_v1_stock_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/stock/{stock_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock History
+         * @description BE-09 (19 Dec): one stock item's changes, newest first (the stock table and the ERP import), with
+         *     the person's name.
+         */
+        get: operations["stock_history_v1_stock__stock_id__history_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2350,7 +2462,9 @@ export interface paths {
         /**
          * Md
          * @description §21 MD: pipeline by stage, win rate, average discount from list, deals by country / category /
-         *     channel, top buyers, takeover queue.
+         *     channel, top buyers, takeover queue; BE-25 (19 Dec): won deals, best sellers, sales by hour / day /
+         *     month, escalations and what the website chat brought. BE-10: `compare=previous` adds `previous`, the
+         *     same board for the period of the same length just before.
          */
         get: operations["md_v1_dashboards_md_get"];
         put?: never;
@@ -2603,7 +2717,9 @@ export interface paths {
         };
         /**
          * List Deleted
-         * @description Manager / MD: everything deleted, newest first, with who deleted it, when, why and how.
+         * @description Manager / MD: everything deleted, newest first, with who deleted it, when, why and how. BE-24
+         *     (19 Dec): `q` (words of what it was or of the reason), `from` / `to` (the days of the delete, the
+         *     company's time, both included) and `offset` (the rows already shown) for the next page.
          */
         get: operations["list_deleted_v1_deleted_get"];
         put?: never;
@@ -2900,6 +3016,22 @@ export interface components {
             /** Backup User Id */
             backup_user_id?: string | null;
         };
+        /**
+         * BackupOut
+         * @description BE-12 (19 Dec, the frontend team): a colleague who can cover a salesperson's deals while they are away
+         *     (§9.3); only what the "who covers me" list needs.
+         */
+        BackupOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Role */
+            role: string;
+        };
         /** BankIn */
         BankIn: {
             /** Account Name */
@@ -2910,6 +3042,22 @@ export interface components {
             iban?: string | null;
             /** Swift */
             swift?: string | null;
+        };
+        /**
+         * BestSeller
+         * @description BE-25: one product on the final quotations of the deals won in the period.
+         */
+        BestSeller: {
+            /** Product Id */
+            product_id: string | null;
+            /** Sku */
+            sku: string | null;
+            /** Name */
+            name: string;
+            /** Deals */
+            deals: number;
+            /** Won Aed */
+            won_aed: string;
         };
         /**
          * BuyerCard
@@ -3037,6 +3185,20 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Buyer Name */
+            buyer_name?: string | null;
+            /**
+             * Buyer Identified
+             * @default false
+             */
+            buyer_identified: boolean;
+            /**
+             * Buyer Confirmed
+             * @default false
+             */
+            buyer_confirmed: boolean;
+            /** Company Name */
+            company_name?: string | null;
         };
         /**
          * ChannelAccountIn
@@ -3427,6 +3589,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Created At */
+            created_at?: string | null;
             /**
              * Quotation In Progress
              * @default false
@@ -3448,6 +3612,12 @@ export interface components {
             buyer_identified: boolean;
             /** Products */
             products?: string[];
+            /** Company Name */
+            company_name?: string | null;
+            /** Value */
+            value?: string | null;
+            /** Value Currency */
+            value_currency?: string | null;
             contact: components["schemas"]["ContactOut"];
             /** Requirements */
             requirements: components["schemas"]["RequirementOut"][];
@@ -3523,6 +3693,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Created At */
+            created_at?: string | null;
             /**
              * Quotation In Progress
              * @default false
@@ -3544,6 +3716,12 @@ export interface components {
             buyer_identified: boolean;
             /** Products */
             products?: string[];
+            /** Company Name */
+            company_name?: string | null;
+            /** Value */
+            value?: string | null;
+            /** Value Currency */
+            value_currency?: string | null;
         };
         /** DecisionIn */
         DecisionIn: {
@@ -4043,6 +4221,20 @@ export interface components {
             overdue: boolean;
             /** Title En */
             title_en?: string | null;
+            /** Buyer Name */
+            buyer_name?: string | null;
+            /**
+             * Buyer Identified
+             * @default false
+             */
+            buyer_identified: boolean;
+            /**
+             * Buyer Confirmed
+             * @default false
+             */
+            buyer_confirmed: boolean;
+            /** Company Name */
+            company_name?: string | null;
         };
         /** IssueOut */
         IssueOut: {
@@ -4177,6 +4369,7 @@ export interface components {
                 [key: string]: number;
             };
             minimum_reach?: components["schemas"]["MinimumReach"] | null;
+            previous?: components["schemas"]["ManagerBoard"] | null;
         };
         /** ManagerOfferIn */
         ManagerOfferIn: {
@@ -4281,6 +4474,38 @@ export interface components {
             }[];
             /** Takeover Queue */
             takeover_queue: string[];
+            /**
+             * Won Deals
+             * @default 0
+             */
+            won_deals: number;
+            /**
+             * Best Sellers
+             * @default []
+             */
+            best_sellers: components["schemas"]["BestSeller"][];
+            /**
+             * Sales By Hour
+             * @default []
+             */
+            sales_by_hour: components["schemas"]["SalesPoint"][];
+            /**
+             * Sales By Day
+             * @default []
+             */
+            sales_by_day: components["schemas"]["SalesPoint"][];
+            /**
+             * Sales By Month
+             * @default []
+             */
+            sales_by_month: components["schemas"]["SalesPoint"][];
+            /**
+             * Escalated Count
+             * @default 0
+             */
+            escalated_count: number;
+            website?: components["schemas"]["WebsiteFigures"] | null;
+            previous?: components["schemas"]["MdBoard"] | null;
         };
         /**
          * MinimumReach
@@ -4295,6 +4520,14 @@ export interface components {
             avg_rounds_to_minimum: number | null;
             /** Avg Hours To Minimum */
             avg_hours_to_minimum: number | null;
+        };
+        /**
+         * NoteIn
+         * @description BE-29: an internal note on a deal (staff only).
+         */
+        NoteIn: {
+            /** Text */
+            text: string;
         };
         /** NotificationOut */
         NotificationOut: {
@@ -4404,6 +4637,27 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Expected Reorder Date */
+            expected_reorder_date?: string | null;
+            /** Buyer Name */
+            buyer_name?: string | null;
+            /** Company Name */
+            company_name?: string | null;
+            /** Product */
+            product?: string | null;
+            /**
+             * More Lines
+             * @default 0
+             */
+            more_lines: number;
+            /** Quantity */
+            quantity?: string | null;
+            /** Unit */
+            unit?: string | null;
+            /** Value */
+            value?: string | null;
+            /** Currency */
+            currency?: string | null;
         };
         /** OrderStatusIn */
         OrderStatusIn: {
@@ -4769,6 +5023,10 @@ export interface components {
             pieces_per_unit?: number | null;
             /** Units Per Carton */
             units_per_carton?: number | null;
+            /** List Price From */
+            list_price_from?: string | null;
+            /** Currency */
+            currency?: string | null;
             /** Erp Category */
             erp_category?: string | null;
             /**
@@ -4800,6 +5058,8 @@ export interface components {
             default_lead_days_min?: number | null;
             /** Default Lead Days Max */
             default_lead_days_max?: number | null;
+            /** Category Code */
+            category_code?: string | null;
         };
         /** ProductRow */
         ProductRow: {
@@ -4844,6 +5104,10 @@ export interface components {
             pieces_per_unit?: number | null;
             /** Units Per Carton */
             units_per_carton?: number | null;
+            /** List Price From */
+            list_price_from?: string | null;
+            /** Currency */
+            currency?: string | null;
         };
         /** PublicKeyOut */
         PublicKeyOut: {
@@ -5056,6 +5320,16 @@ export interface components {
             };
         };
         /**
+         * RequestCounts
+         * @description BE-21: the totals of the requests list with its filters.
+         */
+        RequestCounts: {
+            /** Open */
+            open: number;
+            /** Closed */
+            closed: number;
+        };
+        /**
          * RequirementIn
          * @description 4 Dec (CRUD): a deal line as staff enter or correct it.
          */
@@ -5142,6 +5416,18 @@ export interface components {
             /** Error */
             error: string;
         };
+        /**
+         * SalesPoint
+         * @description BE-25: the deals won in one hour of the day, one day or one month (company time) and their value.
+         */
+        SalesPoint: {
+            /** Key */
+            key: string;
+            /** Deals */
+            deals: number;
+            /** Won Aed */
+            won_aed: string;
+        };
         /** SalespersonBoard */
         SalespersonBoard: {
             /**
@@ -5163,6 +5449,7 @@ export interface components {
             quotes_sent: number;
             /** Deals Won */
             deals_won: number;
+            previous?: components["schemas"]["SalespersonBoard"] | null;
         };
         /** SettingIn */
         SettingIn: {
@@ -5182,6 +5469,14 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Label */
+            label?: string | null;
+            /** Unit */
+            unit?: string | null;
+            /** Parts */
+            parts?: {
+                [key: string]: string;
+            } | null;
         };
         /**
          * SpecialPriceDeclineIn
@@ -5264,6 +5559,33 @@ export interface components {
             /** Lost Note */
             lost_note?: string | null;
         };
+        /**
+         * StockChangeOut
+         * @description BE-09: one change of a stock item: when, who, what (`after`: delta, quantity, reserved).
+         */
+        StockChangeOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Action */
+            action: string;
+            /** Actor Type */
+            actor_type: string;
+            /** Actor Id */
+            actor_id: string;
+            /** Actor Name */
+            actor_name?: string | null;
+            /** Before */
+            before: {
+                [key: string]: unknown;
+            } | null;
+            /** After */
+            after: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** StockIn */
         StockIn: {
             /** Product Id */
@@ -5297,6 +5619,20 @@ export interface components {
             reserved_quantity: string;
             /** Unit */
             unit: string;
+            /** Product Sku */
+            product_sku?: string | null;
+            /** Product Name */
+            product_name?: string | null;
+            /** Material Name */
+            material_name?: string | null;
+            /** Source */
+            source?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** Updated By */
+            updated_by?: string | null;
+            /** Updated By Name */
+            updated_by_name?: string | null;
         };
         /**
          * SubscriptionIn
@@ -5365,6 +5701,31 @@ export interface components {
             done_at: string | null;
             /** Done By */
             done_by: string | null;
+        };
+        /** TaskRefused */
+        TaskRefused: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * TasksDoneIn
+         * @description BE-32 (frontend, 19 Dec): several inbox tasks closed in one call.
+         */
+        TasksDoneIn: {
+            /** Ids */
+            ids: string[];
+        };
+        /** TasksDoneOut */
+        TasksDoneOut: {
+            /** Done */
+            done: string[];
+            /** Refused */
+            refused: components["schemas"]["TaskRefused"][];
         };
         /**
          * TelegramLinkOut
@@ -5465,6 +5826,11 @@ export interface components {
         TextOut: {
             /** Key */
             key: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
             /** Group */
             group: string;
             /** Note */
@@ -5546,6 +5912,8 @@ export interface components {
             ref_type?: string | null;
             /** Ref Id */
             ref_id?: string | null;
+            /** Actor Name */
+            actor_name?: string | null;
         };
         /** TokenOut */
         TokenOut: {
@@ -5758,6 +6126,16 @@ export interface components {
             quantity_breaks: string[];
             /** Quotable */
             quotable: boolean;
+        };
+        /**
+         * WebsiteFigures
+         * @description BE-25: what the website chat brought in the period (page visitors are not counted in v1).
+         */
+        WebsiteFigures: {
+            /** Website Deals */
+            website_deals: number;
+            /** Became Buyers */
+            became_buyers: number;
         };
         /** WebsiteLinkIn */
         WebsiteLinkIn: {
@@ -6563,6 +6941,47 @@ export interface operations {
             };
         };
     };
+    backups_v1_users_backups_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupOut"][];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     delete_user_v1_users__user_id__delete: {
         parameters: {
             query?: never;
@@ -6835,6 +7254,7 @@ export interface operations {
                 stage?: components["schemas"]["DealStage"] | null;
                 owner_user_id?: string | null;
                 contact_id?: string | null;
+                company_id?: string | null;
                 country?: string | null;
                 product_id?: string | null;
                 sku?: string | null;
@@ -6843,6 +7263,7 @@ export interface operations {
                 opted_out?: boolean | null;
                 unassigned?: boolean | null;
                 escalated?: boolean | null;
+                q?: string | null;
                 cursor?: string | null;
                 limit?: number;
             };
@@ -6935,6 +7356,7 @@ export interface operations {
                 stage?: components["schemas"]["DealStage"] | null;
                 owner_user_id?: string | null;
                 contact_id?: string | null;
+                company_id?: string | null;
                 country?: string | null;
                 product_id?: string | null;
                 sku?: string | null;
@@ -6943,6 +7365,7 @@ export interface operations {
                 opted_out?: boolean | null;
                 unassigned?: boolean | null;
                 escalated?: boolean | null;
+                q?: string | null;
                 cursor?: string | null;
                 limit?: number;
             };
@@ -7097,6 +7520,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_TimelineOut_"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_note_v1_deals__deal_id__notes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                deal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineOut"];
                 };
             };
             /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
@@ -8854,8 +9324,13 @@ export interface operations {
         parameters: {
             query?: {
                 status?: "open" | "closed";
-                deal_id?: string | null;
                 limit?: number;
+                offset?: number;
+                deal_id?: string | null;
+                type?: string | null;
+                assigned_to?: string | null;
+                escalated?: boolean | null;
+                q?: string | null;
             };
             header?: {
                 authorization?: string | null;
@@ -8872,6 +9347,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChangeRequestOut"][];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    counts_v1_change_requests_counts_get: {
+        parameters: {
+            query?: {
+                deal_id?: string | null;
+                type?: string | null;
+                assigned_to?: string | null;
+                escalated?: boolean | null;
+                q?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestCounts"];
                 };
             };
             /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
@@ -9185,6 +9707,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskOut"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    tasks_done_v1_tasks_done_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TasksDoneIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TasksDoneOut"];
                 };
             };
             /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
@@ -9625,6 +10192,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockOut"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    stock_history_v1_stock__stock_id__history_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                stock_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockChangeOut"][];
                 };
             };
             /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
@@ -11514,6 +12126,7 @@ export interface operations {
                 user_id?: string | null;
                 period_from?: string | null;
                 period_to?: string | null;
+                compare?: "previous" | null;
             };
             header?: {
                 authorization?: string | null;
@@ -11558,6 +12171,7 @@ export interface operations {
             query?: {
                 period_from?: string | null;
                 period_to?: string | null;
+                compare?: "previous" | null;
             };
             header?: {
                 authorization?: string | null;
@@ -11602,6 +12216,7 @@ export interface operations {
             query?: {
                 period_from?: string | null;
                 period_to?: string | null;
+                compare?: "previous" | null;
             };
             header?: {
                 authorization?: string | null;
@@ -12169,6 +12784,10 @@ export interface operations {
             query?: {
                 kind?: ("deal" | "requirement" | "contact" | "company" | "product" | "task" | "user") | null;
                 limit?: number;
+                q?: string | null;
+                from?: string | null;
+                to?: string | null;
+                offset?: number;
             };
             header?: {
                 authorization?: string | null;

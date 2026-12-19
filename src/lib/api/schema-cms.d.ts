@@ -232,6 +232,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cms/collections/{collection}/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bulk
+         * @description #355 (19 Dec): publish, unpublish or delete (soft) several documents at once. Each one is done on
+         *     its own: a refused one (no draft, family not live ...) is listed in `refused` with its reason and the
+         *     others go ahead.
+         */
+        post: operations["bulk_v1_cms_collections__collection__bulk_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cms/order/{collection}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder
+         * @description #355 (19 Dec): the new display order (drag and drop). The keys sent come first, in that order; the
+         *     ones left out follow in their current order. No draft is made; the website re-renders its lists.
+         */
+        put: operations["reorder_v1_cms_order__collection__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cms/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search
+         * @description #355 (19 Dec): every document (any collection, not deleted) whose key or text (the draft, else the
+         *     live version; English or Arabic) contains the words; at most 50.
+         */
+        get: operations["search_v1_cms_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cms/collections/{collection}/{key}": {
         parameters: {
             query?: never;
@@ -404,6 +468,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/cms/collections/{collection}/{key}/versions/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Version
+         * @description #355 (19 Dec): one version in full (what it said), to compare it before restoring it.
+         */
+        get: operations["version_v1_cms_collections__collection___key__versions__number__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/cms/collections/{collection}/{key}/versions/{number}/restore": {
         parameters: {
             query?: never;
@@ -458,6 +542,47 @@ export interface paths {
          * @description The library, newest first (`kind` = image, video, application (PDF) or model (3D)).
          */
         get: operations["list_media_v1_cms_media_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cms/media/deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deleted Media
+         * @description #355 (19 Dec), manager / MD: the deleted files, newest first (who, when, why), to restore one.
+         */
+        get: operations["deleted_media_v1_cms_media_deleted_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/cms/media/{asset_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Media Usage
+         * @description #355 (19 Dec): the documents that use this file (their draft or live version) and in which
+         *     fields (`en.photos.0`), before an editor deletes or replaces it.
+         */
+        get: operations["media_usage_v1_cms_media__asset_id__usage_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -527,7 +652,8 @@ export interface paths {
         head?: never;
         /**
          * Update Alt
-         * @description Alt text per language (accessibility and SEO).
+         * @description Alt text per language (accessibility and SEO) and / or #355 a new file name (only the name in
+         *     the library changes; the file's address and the pages that use it stay the same).
          */
         patch: operations["update_alt_v1_cms_media__asset_id__patch"];
         trace?: never;
@@ -556,12 +682,52 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AltIn */
+        /**
+         * AltIn
+         * @description Alt text per language and / or #355 (19 Dec) a new file name (the name shown in the library; the
+         *     stored file and every page that uses it stay the same).
+         */
         AltIn: {
             /** Alt */
-            alt: {
+            alt?: {
                 [key: string]: string;
-            };
+            } | null;
+            /** Filename */
+            filename?: string | null;
+        };
+        /**
+         * BulkIn
+         * @description #355: one action on several documents of a collection (each one on its own: one refusal stops only
+         *     that document).
+         */
+        BulkIn: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "publish" | "unpublish" | "delete";
+            /** Keys */
+            keys: string[];
+            /** Note */
+            note?: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** BulkOut */
+        BulkOut: {
+            /** Done */
+            done: string[];
+            /** Refused */
+            refused: components["schemas"]["BulkRefusal"][];
+        };
+        /** BulkRefusal */
+        BulkRefusal: {
+            /** Key */
+            key: string;
+            /** Reason */
+            reason: string;
+            /** Detail */
+            detail: string;
         };
         /** CollectionInfo */
         CollectionInfo: {
@@ -635,6 +801,8 @@ export interface components {
             collection: string;
             /** Key */
             key: string;
+            /** Title */
+            title?: string | null;
             /**
              * Deleted At
              * Format: date-time
@@ -655,6 +823,48 @@ export interface components {
             collection: string;
             /** Key */
             key: string;
+            /** Title */
+            title?: string | null;
+            /**
+             * Deleted At
+             * Format: date-time
+             */
+            deleted_at: string;
+            /** Deleted By */
+            deleted_by: string | null;
+            /** Deleted By Name */
+            deleted_by_name: string | null;
+            /** Delete Reason */
+            delete_reason: string | null;
+        };
+        /**
+         * DeletedMediaOut
+         * @description #355: a deleted library file for the manager and the MD (who, when, why).
+         */
+        DeletedMediaOut: {
+            /** Id */
+            id: string;
+            /** Src */
+            src: string;
+            /** Filename */
+            filename: string;
+            /** Content Type */
+            content_type: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Width */
+            width: number | null;
+            /** Height */
+            height: number | null;
+            /** Alt */
+            alt: {
+                [key: string]: string;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
             /**
              * Deleted At
              * Format: date-time
@@ -705,6 +915,17 @@ export interface components {
             published_version: number | null;
             /** Draft Revision */
             draft_revision: number | null;
+            /** Created By */
+            created_by?: string | null;
+            /** Updated By */
+            updated_by?: string | null;
+            /** Thumbnail */
+            thumbnail?: string | null;
+            /**
+             * Missing Arabic
+             * @default false
+             */
+            missing_arabic: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -877,6 +1098,38 @@ export interface components {
             created_at: string;
         };
         /**
+         * MediaUseOut
+         * @description #355: one document that uses a library file, and where (`en.photos.0`).
+         */
+        MediaUseOut: {
+            /** Collection */
+            collection: string;
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "published" | "changed";
+            /** Fields */
+            fields: string[];
+        };
+        /**
+         * OrderIn
+         * @description #355: the new order (keys first to last); documents left out follow in their current order.
+         */
+        OrderIn: {
+            /** Keys */
+            keys: string[];
+        };
+        /** OrderOut */
+        OrderOut: {
+            /** Keys */
+            keys: string[];
+        };
+        /**
          * PreviewIn
          * @description WP-E10: the document being previewed, so the link opens its page (`&path=`). Optional: without it the
          *     link opens the home page, as before.
@@ -962,6 +1215,20 @@ export interface components {
             revision?: number | null;
             /** Sort Order */
             sort_order?: number | null;
+        };
+        /** SearchHitOut */
+        SearchHitOut: {
+            /** Collection */
+            collection: string;
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "published" | "changed";
         };
         /**
          * SiteManifest
@@ -1594,6 +1861,143 @@ export interface operations {
             };
         };
     };
+    bulk_v1_cms_collections__collection__bulk_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                collection: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOut"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    reorder_v1_cms_order__collection__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                collection: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    search_v1_cms_search_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchHitOut"][];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_document_v1_cms_collections__collection___key__get: {
         parameters: {
             query?: never;
@@ -2035,6 +2439,51 @@ export interface operations {
             };
         };
     };
+    version_v1_cms_collections__collection___key__versions__number__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                collection: string;
+                key: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionOut"];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     restore_v1_cms_collections__collection___key__versions__number__restore_post: {
         parameters: {
             query?: never;
@@ -2145,6 +2594,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MediaOut"][];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleted_media_v1_cms_media_deleted_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedMediaOut"][];
+                };
+            };
+            /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Problem details: 401 not signed in, 403 not allowed (role, MFA, another salesperson's deal), 404 not found, 409 conflict, 429 too many requests, 503 a dependency is off or down. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    media_usage_v1_cms_media__asset_id__usage_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                asset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaUseOut"][];
                 };
             };
             /** @description The request's shape is wrong (application/json, `detail` lists the fields) or a business rule refused it (application/problem+json with `reason`) */

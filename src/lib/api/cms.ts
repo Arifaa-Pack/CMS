@@ -15,6 +15,9 @@ export type Version = Schemas["VersionOut"];
 export type VersionSummary = Schemas["VersionSummary"];
 export type MediaItem = Schemas["MediaOut"];
 export type DeletedDocument = Schemas["DeletedDocumentOut"];
+export type DeletedMedia = Schemas["DeletedMediaOut"];
+export type MediaUse = Schemas["MediaUseOut"];
+export type SearchHit = Schemas["SearchHitOut"];
 /** #199 (17 Dec): a deleted document in full: every version, newest first (its content, who, when). */
 export type DeletedDocumentDetail = Schemas["DeletedDocumentDetailOut"];
 /** Content per language: {"en": {...}, "ar": {...}}. English is complete; Arabic holds what is translated. */
@@ -185,24 +188,27 @@ export function deleteDocument(collection: string, key: string, reason: string) 
 export type BulkAction = "publish" | "unpublish" | "delete";
 const BULK_DONE: Record<BulkAction, string> = { publish: "published", unpublish: "taken off the website", delete: "deleted" };
 
-export async function runOnMany(collection: string, keys: string[], action: BulkAction) {
-  let done = 0;
-  for (const key of keys) {
-    const path = docPath(collection, key);
-    try {
-      if (action === "publish") unwrap(await api.POST("/v1/cms/collections/{collection}/{key}/publish", { ...path, body: { note: null } }));
-      else if (action === "unpublish") unwrap(await api.POST("/v1/cms/collections/{collection}/{key}/unpublish", path));
-      else unwrap(await api.DELETE("/v1/cms/collections/{collection}/{key}", { ...path, body: { reason: null } }));
-      done += 1;
-    } catch {
-      // Refused (e.g. a required field is empty): counted in the toast; opening the item shows why.
-    }
+/**
+ * #355 (19 Dec): one call for the whole selection (POST /v1/cms/collections/{c}/bulk). The backend does each item on
+ * its own: a refused one (no draft, family not live ...) comes back in `refused` with its reason; the others go ahead.
+ */
+export async function runOnMany(collection: string, keys: string[], action: BulkAction, reason: string | null = null) {
+  try {
+    const result = unwrap(await api.POST("/v1/cms/collections/{collection}/bulk", { params: { path: { collection } }, body: { action, keys, note: null, reason } }));
+    const refused = result.refused.map((item) => `${item.key}: ${item.detail}`).slice(0, 3).join(" · ");
+    showToast(`${result.done.length} ${BULK_DONE[action]}${result.refused.length ? ` · ${result.refused.length} couldn't be (${refused})` : ""}`);
+    return result.done.length;
+  } catch (error) {
+    showToast(error instanceof ApiError ? error.message : "The bulk action failed");
+    return 0;
+  } finally {
+    revalidate(docsKey(collection), ...keys.map((key) => docKey(collection, key)), DELETED, ALL_DOCS);
   }
-  const failed = keys.length - done;
-  showToast(`${done} ${BULK_DONE[action]}${failed ? ` · ${failed} couldn't be: open them to see why` : ""}`);
-  revalidate(docsKey(collection), ...keys.map((key) => docKey(collection, key)), DELETED, ALL_DOCS);
-  return done;
 }
+
+/** #355: the new display order (keys first to last; the ones left out follow). No draft is made. */
+export const saveOrder = (collection: string, keys: string[]) =>
+  runAction(async () => unwrap(await api.PUT("/v1/cms/order/{collection}", { params: { path: { collection } }, body: { keys } })), "Order saved", [docsKey(collection), ALL_DOCS]);
 
 /** Manager / MD (null skips the call). */
 export const useDeletedDocuments = (canSee: boolean) => useApi(canSee ? DELETED : null, async () => unwrap(await api.GET("/v1/cms/deleted")));
@@ -323,3 +329,25 @@ export function restoreMedia(item: MediaItem) {
 export function saveAlt(item: MediaItem, alt: Record<string, string>) {
   return runAction(async () => unwrap(await api.PATCH("/v1/cms/media/{asset_id}", { params: { path: { asset_id: item.id } }, body: { alt } })), "Alt text saved", [MEDIA]);
 }
+
+/** #355 (19 Dec): a new file name (no folders); pages keep the file, it is the same asset. */
+export function renameMedia(item: MediaItem, filename: string) {
+  return runAction(async () => unwrap(await api.PATCH("/v1/cms/media/{asset_id}", { params: { path: { asset_id: item.id } }, body: { filename: filename.trim() } })), "File renamed", [MEDIA]);
+}
+
+/** #355: the files deleted from the library, newest first (manager / MD, who can restore them). */
+export const useDeletedMedia = (canSee: boolean) => useApi(canSee ? `${MEDIA}:deleted` : null, async () => unwrap(await api.GET("/v1/cms/media/deleted")));
+
+/** #355: which documents use a file (draft or live), and in which field, before it is deleted or replaced. */
+export const useMediaUsage = (assetId: string | null) =>
+  useApi(assetId ? `${MEDIA}:usage:${assetId}` : null, async () => unwrap(await api.GET("/v1/cms/media/{asset_id}/usage", { params: { path: { asset_id: assetId! } } })));
+
+/** #355: every document whose key or text holds the words (2 to 100 characters), across all content types. */
+export const useContentSearch = (text: string) => {
+  const words = text.trim();
+  return useApi(words.length >= 2 ? `cms:search:${words.toLowerCase()}` : null, async () => unwrap(await api.GET("/v1/cms/search", { params: { query: { q: words.slice(0, 100) } } })));
+};
+
+/** #355: one earlier version, to read it before restoring. */
+export const useVersion = (collection: string, key: string, number: number | null) =>
+  useApi(number ? `${docKey(collection, key)}:version:${number}` : null, async () => unwrap(await api.GET("/v1/cms/collections/{collection}/{key}/versions/{number}", { params: { path: { collection, key, number: number! } } })));
