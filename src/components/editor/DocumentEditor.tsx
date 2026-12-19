@@ -27,6 +27,8 @@ const LANGUAGES = [
 ] as const;
 /** The name an editor knows a document by (its English title, name or question), else its key. */
 const titleOf = (english: Record<string, unknown> | undefined, fallback: string) => String(english?.title ?? english?.name ?? english?.question ?? english?.company_name ?? fallback);
+/** What a one-document type is for, shown under its title instead of a status (team review, 19 Dec). */
+const SINGLE_LINES: Record<string, string> = { site: "Company details, contacts and settings for the whole website." };
 const statusOf = (doc: DocumentOut) => (doc.draft && doc.published ? "changed" : doc.published ? "published" : "draft");
 
 /**
@@ -317,7 +319,7 @@ export function DocumentEditor({ collection, docKey }: { collection: string; doc
           )}
           <PageTitle>{title}</PageTitle>
           <p className="flex flex-wrap items-center gap-2 text-sm text-neutral-500">
-            {isNew ? "New: not saved yet" : doc && <StatusPill status={statusOf(doc)} />}
+            {info.single ? SINGLE_LINES[collection] : isNew ? "New: not saved yet" : doc && <StatusPill status={statusOf(doc)} />}
             {/* Team review (19 Dec): the live page, from the website address in Site settings. */}
             {website.url && livePath && (
               <a href={`${website.url}${livePath}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-black underline-offset-4 hover:underline">

@@ -7,7 +7,7 @@ import { type CollectionInfo, type DocumentSummary, collectionHref, useAllDocume
 import { formatWhen } from "@/lib/format";
 import { useSession } from "@/store/session";
 import { useStoredState } from "@/hooks/useRemembered";
-import { type Column, DataTable } from "@/components/DataTable";
+import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
 import { ErrorState, LoadingState, PageHeader, StatusPill, enterDelay } from "@/components/ui";
 import { PageTitle } from "@/components/PageTitle";
@@ -49,19 +49,23 @@ function ItemTable({ items, collections, listId, emptyText }: { items: Item[]; c
   const types = collections.filter((collection) => items.some((item) => item.collection.name === collection.name));
   // A type with nothing in the list any more shows everything.
   const activeType = types.some((collection) => collection.name === type) ? type : "";
+  // Kept in this tab, as on the content lists.
+  const [search, setSearch] = useStoredState(`cms:overview:${listId}-search`, "", "session");
+  const needle = search.trim().toLowerCase();
   return (
     <section className="animate-enter mb-4">
-      <div className="mb-3 flex justify-end">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <SearchBox value={search} onChange={setSearch} placeholder="Search" />
         <Dropdown label="Type" value={activeType} options={[{ value: "", label: "All Types" }, ...types.map((collection) => ({ value: collection.name, label: collection.title }))]} onChange={setType} className={`${FILTER} ${activeType ? "text-black" : "text-neutral-600"}`} />
       </div>
       <DataTable
-        rows={items.filter((item) => !activeType || item.collection.name === activeType)}
+        rows={items.filter((item) => (!activeType || item.collection.name === activeType) && (!needle || `${item.title} ${item.key}`.toLowerCase().includes(needle)))}
         columns={COLUMNS}
         rowKey={(item) => `${item.collection.name}-${item.key}`}
         onRowClick={(item) => router.push(hrefOf(item))}
         pageSize={Infinity}
         minWidth={560}
-        emptyText={emptyText}
+        emptyText={needle || activeType ? "Nothing matches" : emptyText}
         mobileCard={(item) => (
           <span className="flex items-center justify-between gap-3">
             <span className="min-w-0">
