@@ -1,6 +1,5 @@
 "use client";
 
-import { RotateCcw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { canRestore } from "@/config/roles";
 import { type DeletedDocument, authorLabel, restoreDocument, useCollections, useDeletedDocument, useDeletedDocuments } from "@/lib/api/cms";
@@ -72,8 +71,8 @@ export function DeletedDocuments() {
     {
       label: "Restore",
       cell: (item) => (
-        <Button variant="secondary" className="h-9 px-4 text-xs" onClick={(event) => (event.stopPropagation(), void restoreDocument(item))}>
-          <RotateCcw className="size-3.5" /> Restore
+        <Button variant="secondary" onClick={(event) => (event.stopPropagation(), void restoreDocument(item))}>
+          Restore
         </Button>
       ),
       width: "18%",
@@ -83,13 +82,13 @@ export function DeletedDocuments() {
 
   return (
     <>
-      <PageHeader title="Deleted items" subtitle="Restore brings an item back as a draft." />
+      <PageHeader title="Deleted Items" subtitle="Restore brings an item back as a draft." />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <SearchBox value={search} onChange={setSearch} placeholder="Search" />
         <Dropdown
           label="Type"
           value={type}
-          options={[{ value: "", label: "All types" }, ...types.map((name) => ({ value: name, label: typeTitle(name) }))]}
+          options={[{ value: "", label: "All Types" }, ...types.map((name) => ({ value: name, label: typeTitle(name) }))]}
           onChange={setType}
           className={`glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white ${type ? "text-black" : "text-neutral-600"}`}
         />
@@ -112,8 +111,8 @@ export function DeletedDocuments() {
                 {typeTitle(item.collection)} · {formatWhen(item.deleted_at)}
               </span>
             </button>
-            <Button variant="secondary" className="h-9 px-4 text-xs" onClick={() => void restoreDocument(item)}>
-              <RotateCcw className="size-3.5" /> Restore
+            <Button variant="secondary" onClick={() => void restoreDocument(item)}>
+              Restore
             </Button>
           </div>
         )}

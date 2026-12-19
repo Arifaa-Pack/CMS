@@ -1,6 +1,5 @@
 "use client";
 
-import { Plus, Send, Trash2, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { type BulkAction, type DocumentSummary, runOnMany, useCollections, useDocuments } from "@/lib/api/cms";
@@ -32,17 +31,17 @@ const KEY_PATTERN = /^[a-z0-9][a-z0-9-]{0,99}$/;
 type StatusFilter = "" | "WAITING" | "NEVER";
 const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
   { value: "", label: "All" },
-  { value: "WAITING", label: "Not published" },
+  { value: "WAITING", label: "Not Published" },
   // #173 (16 Dec): the drafts nobody published yet, e.g. the ERP items the CRM sent as new products
-  { value: "NEVER", label: "Never published" },
+  { value: "NEVER", label: "Never Published" },
 ];
 
 /** Team review (19 Dec): lists sort by the website's order (default), name, last change or status. */
 type SortBy = "" | "NAME" | "CHANGED" | "STATUS";
 const SORTS: { value: SortBy; label: string }[] = [
-  { value: "", label: "Website order" },
+  { value: "", label: "Website Order" },
   { value: "NAME", label: "Name" },
-  { value: "CHANGED", label: "Last changed" },
+  { value: "CHANGED", label: "Last Changed" },
   { value: "STATUS", label: "Status" },
 ];
 const STATUS_ORDER: Record<string, number> = { draft: 0, changed: 1, published: 2 };
@@ -69,7 +68,7 @@ function NewDocument({ collection, existing, onCancel }: { collection: string; e
   const isTaken = existing.includes(key);
   return (
     <FormCard title="New" submitLabel="Create" canSubmit={KEY_PATTERN.test(key) && !isTaken} onCancel={onCancel} onSubmit={() => router.push(`/content/${collection}/${key}`)}>
-      <TextInput label="Web address name" autoFocus value={key} onChange={(event) => setKey(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} className="max-w-sm" />
+      <TextInput label="Web Address Name" autoFocus value={key} onChange={(event) => setKey(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} className="max-w-sm" />
       <p className="px-1 text-xs text-neutral-500">{isTaken ? "This name is already used" : "Lower-case letters, numbers and dashes. It can't be changed later."}</p>
     </FormCard>
   );
@@ -136,7 +135,7 @@ export function CollectionScreen({ collection }: { collection: string }) {
       <PageHeader title={info.title} subtitle={PAGE_LINES[collection]}>
         {!isAdding && (
           <Button onClick={() => setIsAdding(true)}>
-            <Plus className="size-4" /> New
+            New
           </Button>
         )}
       </PageHeader>
@@ -165,21 +164,21 @@ export function CollectionScreen({ collection }: { collection: string }) {
       {shown.length > 0 && (
         <div className="mb-3 hidden flex-wrap items-center gap-3 px-2 lg:flex">
           <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-            <input type="checkbox" checked={isAllChosen} onChange={() => setChosen(isAllChosen ? new Set() : new Set(shown.map((document) => document.key)))} className="size-4 accent-black" /> Select all
+            <input type="checkbox" checked={isAllChosen} onChange={() => setChosen(isAllChosen ? new Set() : new Set(shown.map((document) => document.key)))} className="size-4 accent-black" /> Select All
           </label>
           {toPublish.length > 0 && (
             <ConfirmButton disabled={isBusy} question={`Publish ${plural(toPublish.length)}?`} detail="They go live on the website within about a minute." confirmLabel="Publish" onConfirm={() => run("publish", toPublish)}>
-              <Send className="size-4" /> Publish {toPublish.length}
+              Publish {toPublish.length}
             </ConfirmButton>
           )}
           {toTakeOff.length > 0 && (
-            <ConfirmButton disabled={isBusy} question={`Take ${plural(toTakeOff.length)} off the website?`} detail="You can publish them again." confirmLabel="Take off" onConfirm={() => run("unpublish", toTakeOff)}>
-              <Undo2 className="size-4" /> Take off {toTakeOff.length}
+            <ConfirmButton disabled={isBusy} question={`Take ${plural(toTakeOff.length)} off the website?`} detail="You can publish them again." confirmLabel="Take Off" onConfirm={() => run("unpublish", toTakeOff)}>
+              Take Off {toTakeOff.length}
             </ConfirmButton>
           )}
           {picked.length > 0 && (
             <ConfirmButton disabled={isBusy} question={`Delete ${plural(picked.length)}?`} detail="The manager or the MD can restore them." confirmLabel="Delete" onConfirm={() => run("delete", picked)}>
-              <Trash2 className="size-4" /> Delete {picked.length}
+              Delete {picked.length}
             </ConfirmButton>
           )}
         </div>

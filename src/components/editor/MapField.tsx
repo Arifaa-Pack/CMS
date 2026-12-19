@@ -1,8 +1,9 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { FIELD_LABEL, INPUT } from "@/components/forms";
+import { Button } from "@/components/ui";
 
 type Map = Record<string, unknown>;
 
@@ -86,9 +87,9 @@ export function MapField({ title, isWordLists, value, onChange }: { title: strin
       })}
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <input value={newKey} onChange={(event) => setNewKey(event.target.value)} onKeyDown={(event) => event.key === "Enter" && (event.preventDefault(), add())} aria-label={`New ${title} name`} className={`${INPUT} max-w-64`} />
-        <button type="button" onClick={add} disabled={!newKey.trim()} className="press flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-neutral-600 hover-white hover:text-black disabled:opacity-40">
-          <Plus className="size-3.5" /> Add
-        </button>
+        <Button variant="secondary" onClick={add} disabled={!newKey.trim()}>
+          Add
+        </Button>
       </div>
     </fieldset>
   );

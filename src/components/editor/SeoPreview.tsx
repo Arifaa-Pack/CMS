@@ -4,10 +4,10 @@ import { FIELD_LABEL } from "@/components/forms";
 export function SeoPreview({ address, title, description }: { address: string; title: string; description: string }) {
   return (
     <div className="rounded-2xl border border-neutral-200 bg-white p-4">
-      <p className={`mb-2 ${FIELD_LABEL}`}>Google preview</p>
+      <p className={`mb-2 ${FIELD_LABEL}`}>Google Preview</p>
       {address && <p className="truncate text-xs text-neutral-500">{address}</p>}
-      <p className="max-w-[600px] truncate text-lg leading-snug">{title || "Search title"}</p>
-      <p className="line-clamp-2 max-w-[600px] text-sm text-neutral-600">{description || "Search description"}</p>
+      <p className="max-w-[600px] truncate text-lg leading-snug">{title || "Search Title"}</p>
+      <p className="line-clamp-2 max-w-[600px] text-sm text-neutral-600">{description || "Search Description"}</p>
     </div>
   );
 }

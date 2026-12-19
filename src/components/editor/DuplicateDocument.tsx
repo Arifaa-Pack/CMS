@@ -1,6 +1,5 @@
 "use client";
 
-import { Copy } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { type LocalizedData, saveDraft, useDocuments } from "@/lib/api/cms";
@@ -34,7 +33,7 @@ export function DuplicateDocument({ collection, data }: { collection: string; da
   if (key === null) {
     return (
       <Button variant="secondary" onClick={() => setKey("")}>
-        <Copy className="size-4" /> Duplicate
+        Duplicate
       </Button>
     );
   }
@@ -47,8 +46,8 @@ export function DuplicateDocument({ collection, data }: { collection: string; da
   };
   return (
     <div className="w-full">
-      <FormCard title="Duplicate" submitLabel={isBusy ? "Creating" : "Create copy"} canSubmit={!isBusy && KEY_PATTERN.test(key) && !isTaken} onSubmit={() => void create()} onCancel={() => setKey(null)}>
-        <TextInput label="Web address name" autoFocus value={key} onChange={(event) => setKey(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} className="max-w-sm" />
+      <FormCard title="Duplicate" submitLabel={isBusy ? "Creating" : "Create Copy"} canSubmit={!isBusy && KEY_PATTERN.test(key) && !isTaken} onSubmit={() => void create()} onCancel={() => setKey(null)}>
+        <TextInput label="Web Address Name" autoFocus value={key} onChange={(event) => setKey(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} className="max-w-sm" />
         <p className="px-1 text-xs text-neutral-500">{isTaken ? "This name is already used" : "The copy is saved as a draft."}</p>
       </FormCard>
     </div>

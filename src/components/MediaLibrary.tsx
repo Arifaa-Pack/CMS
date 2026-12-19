@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCcw, SearchX, Upload } from "lucide-react";
+import { SearchX, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { canRestore } from "@/config/roles";
 import { MEDIA_ACCEPT, type MediaItem, deleteMedia, restoreMedia, saveAlt, uploadMedia, useMedia } from "@/lib/api/cms";
@@ -14,7 +14,7 @@ import { PAGE_SIZE, Pagination, usePaging } from "@/components/Pagination";
 import { useStoredState } from "@/hooks/useRemembered";
 
 const KINDS = [
-  { value: "all", label: "All files" },
+  { value: "all", label: "All Files" },
   { value: "image", label: "Images" },
   { value: "video", label: "Videos" },
   { value: "application", label: "PDFs and files" },
@@ -59,7 +59,7 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
             {item.filename}
           </p>
           <p>{typeLabel(item.content_type)}</p>
-          {item.content_type.startsWith("image/") && !item.alt.en && <p className="mt-0.5 text-xs font-medium text-black">No alt text</p>}
+          {item.content_type.startsWith("image/") && !item.alt.en && <p className="mt-0.5 text-xs font-medium text-black">No Alt Text</p>}
           <p>
             {sizeOf(item.size_bytes)}
             {item.width && item.height && ` · ${item.width}×${item.height}`}
@@ -72,8 +72,8 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
       <VideoPlayer item={item} />
       {isAltOpen ? (
         <div className="space-y-3">
-          <TextInput label="Alt text (English)" autoFocus value={altEn} onChange={(event) => setAltEn(event.target.value)} />
-          <TextInput label="Alt text (Arabic)" dir="rtl" value={altAr} onChange={(event) => setAltAr(event.target.value)} />
+          <TextInput label="Alt Text (English)" autoFocus value={altEn} onChange={(event) => setAltEn(event.target.value)} />
+          <TextInput label="Alt Text (Arabic)" dir="rtl" value={altAr} onChange={(event) => setAltAr(event.target.value)} />
           <div className="flex flex-wrap gap-2">
             <Button disabled={!isChanged} onClick={() => void saveAlt(item, Object.fromEntries(Object.entries({ en: altEn.trim(), ar: altAr.trim() }).filter(([, text]) => text))).then((saved) => saved && setIsAltOpen(false))}>
               Save
@@ -84,14 +84,14 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
           </div>
         </div>
       ) : (
-        <button type="button" onClick={() => setIsAltOpen(true)} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
-          Alt text
-        </button>
+        <Button variant="secondary" className="mr-2" onClick={() => setIsAltOpen(true)}>
+          Alt Text
+        </Button>
       )}
       {deleteReason === null ? (
-        <button type="button" onClick={() => setDeleteReason("")} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
+        <Button variant="secondary" onClick={() => setDeleteReason("")}>
           Delete
-        </button>
+        </Button>
       ) : (
         <div className="space-y-3">
           <p className={CAPS_LABEL}>Delete this file?</p>
@@ -150,14 +150,14 @@ export function MediaLibrary() {
       {isDragging && (
         <div className="pointer-events-none fixed inset-4 z-50 grid place-items-center rounded-[1.75rem] border-2 border-dashed border-black bg-white/80 backdrop-blur">
           <p className="flex items-center gap-2 text-lg font-medium">
-            <Upload className="size-5" /> Drop to upload
+            <Upload className="size-5" /> Drop To Upload
           </p>
         </div>
       )}
-      <PageHeader title="Media library" subtitle="Photos, videos and files for the website.">
+      <PageHeader title="Media Library" subtitle="Photos, videos and files for the website.">
         <input ref={fileInput} type="file" accept={MEDIA_ACCEPT} multiple hidden onChange={(event) => void upload(event.target.files)} />
         <Button disabled={Boolean(uploading)} onClick={() => fileInput.current?.click()}>
-          <Upload className="size-4" /> {uploading ? "Uploading" : "Upload"}
+          {uploading ? "Uploading" : "Upload"}
         </Button>
       </PageHeader>
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -176,7 +176,7 @@ export function MediaLibrary() {
           onClick={() => setIsMissingAltOnly(!isMissingAltOnly)}
           className={`press h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm transition-colors ${isMissingAltOnly ? "bg-black text-white" : "glass text-neutral-600 hover-white"}`}
         >
-          Missing alt text
+          Missing Alt Text
         </button>
       </div>
       {uploading && (
@@ -192,15 +192,15 @@ export function MediaLibrary() {
       )}
       {recentlyDeleted.length > 0 && (
         <section className="animate-enter panel mb-4 space-y-2 p-4">
-          <p className={CAPS_LABEL}>Deleted just now</p>
+          <p className={CAPS_LABEL}>Deleted Just Now</p>
           {!canRestore(role) && <p className="text-xs text-neutral-500">The manager or the MD can restore these.</p>}
           <ul className="divide-y divide-dashed divide-neutral-200">
             {recentlyDeleted.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                 <span className="min-w-0 truncate">{item.filename}</span>
                 {canRestore(role) && (
-                  <Button variant="secondary" className="h-8 px-3 text-xs" onClick={() => restore(item)}>
-                    <RotateCcw className="size-3.5" /> Restore
+                  <Button variant="secondary" onClick={() => restore(item)}>
+                    Restore
                   </Button>
                 )}
               </li>

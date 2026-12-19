@@ -63,8 +63,8 @@ export function Sidebar() {
         <NavLink key={collection.name} href={collectionHref(collection)} label={NAV_LABELS[collection.name] ?? collection.title} icon={ICONS[collection.name] ?? FileText} isActive={isUnder(`/content/${collection.name}`)} showLabel={showLabel} onPick={onPick} />
       ))}
       <p className={`${SECTION} ${showLabel ? "" : "hidden md:block"}`}>Files</p>
-      <NavLink href="/media" label="Media library" icon={ImageIcon} isActive={pathname.startsWith("/media")} showLabel={showLabel} onPick={onPick} />
-      {canRestore(role) && <NavLink href="/deleted" label="Deleted items" icon={Trash2} isActive={pathname.startsWith("/deleted")} showLabel={showLabel} onPick={onPick} />}
+      <NavLink href="/media" label="Media Library" icon={ImageIcon} isActive={pathname.startsWith("/media")} showLabel={showLabel} onPick={onPick} />
+      {canRestore(role) && <NavLink href="/deleted" label="Deleted Items" icon={Trash2} isActive={pathname.startsWith("/deleted")} showLabel={showLabel} onPick={onPick} />}
     </>
   );
 
@@ -99,7 +99,7 @@ export function Sidebar() {
           <span className="block truncate text-sm font-semibold">{name || " "}</span>
           <span className="block text-xs text-neutral-500">{user ? ROLE_LABEL[role] : " "}</span>
         </span>
-        <button onClick={() => void logOut()} aria-label="Log out" title="Log out" className="press grid size-9 shrink-0 place-items-center rounded-full text-neutral-500 hover-white hover:text-black">
+        <button onClick={() => void logOut()} aria-label="Log Out" title="Log Out" className="press grid size-9 shrink-0 place-items-center rounded-full text-neutral-500 hover-white hover:text-black">
           <LogOut className="size-4" />
         </button>
       </div>
@@ -113,7 +113,7 @@ export function TopBar() {
   return (
     <header className="flex items-center justify-between gap-2 px-1 pt-1 pb-4 md:px-4 md:pb-5">
       <div id={PAGE_TITLE_SLOT} className="max-w-[70%] min-w-0 shrink-0" />
-      {isDemo && <span className="shrink-0 whitespace-nowrap text-xs font-medium">Sample content</span>}
+      {isDemo && <span className="shrink-0 whitespace-nowrap text-xs font-medium">Sample Content</span>}
     </header>
   );
 }

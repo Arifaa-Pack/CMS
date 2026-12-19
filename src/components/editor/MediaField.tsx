@@ -1,10 +1,10 @@
 "use client";
 
-import { FileText, Link2, Upload, X } from "lucide-react";
+import { FileText, X } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { MEDIA_ACCEPT, type MediaItem, type MediaKind, uploadMedia, useMedia } from "@/lib/api/cms";
 import { FIELD_LABEL, INPUT } from "@/components/forms";
-import { CAPS_LABEL } from "@/components/ui";
+import { Button, CAPS_LABEL } from "@/components/ui";
 import { Dropdown } from "@/components/Dropdown";
 
 const isVideo = (item: MediaItem) => item.content_type.startsWith("video/");
@@ -30,7 +30,7 @@ export function VideoPlayer({ item }: { item: MediaItem }) {
 }
 
 const KINDS: { value: MediaKind | ""; label: string }[] = [
-  { value: "", label: "All files" },
+  { value: "", label: "All Files" },
   { value: "image", label: "Images" },
   { value: "video", label: "Videos" },
   { value: "application", label: "PDFs" },
@@ -64,12 +64,12 @@ function Picker({ kind: fixedKind, onPick, onClose }: { kind: MediaKind | null; 
   return (
     <div className="animate-enter mt-2 space-y-3 rounded-3xl bg-white p-4 shadow-lg ring-1 ring-black/5">
       <div className="flex items-center justify-between gap-2">
-        <p className={CAPS_LABEL}>Choose a file</p>
+        <p className={CAPS_LABEL}>Choose A File</p>
         <div className="flex gap-1">
           <input ref={fileInput} type="file" accept={MEDIA_ACCEPT} hidden onChange={(event) => void upload(event.target.files?.[0])} />
-          <button type="button" onClick={() => fileInput.current?.click()} className="press flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium hover-white">
-            <Upload className="size-3.5" /> Upload new
-          </button>
+          <Button variant="secondary" onClick={() => fileInput.current?.click()}>
+            Upload New
+          </Button>
           <button type="button" onClick={onClose} aria-label="Close" className="press grid size-8 place-items-center rounded-full hover-white">
             <X className="size-4" />
           </button>
@@ -112,12 +112,12 @@ export function MediaField({ title, kind = null, showTitle = true, value, onChan
           {chosen ? chosen.filename : value?.asset_id ? "File not found" : value?.url ? value.url : "Nothing chosen"}
         </span>
         <div className="flex flex-wrap gap-1">
-          <button type="button" onClick={() => setMode(mode === "PICK" ? "IDLE" : "PICK")} className="press h-8 rounded-full px-3 text-xs font-medium hover-white">
-            {value?.asset_id ? "Change" : "Choose file"}
-          </button>
-          <button type="button" onClick={() => setMode(mode === "LINK" ? "IDLE" : "LINK")} className="press flex h-8 items-center gap-1 rounded-full px-3 text-xs font-medium hover-white">
-            <Link2 className="size-3.5" /> Link
-          </button>
+          <Button variant="secondary" onClick={() => setMode(mode === "PICK" ? "IDLE" : "PICK")}>
+            {value?.asset_id ? "Change" : "Choose File"}
+          </Button>
+          <Button variant="secondary" onClick={() => setMode(mode === "LINK" ? "IDLE" : "LINK")}>
+            Link
+          </Button>
           {(value?.asset_id || value?.url) && (
             <button type="button" onClick={() => (onChange(undefined), setLink(""))} aria-label="Remove" className="press grid size-8 place-items-center rounded-full hover-white">
               <X className="size-3.5" />
@@ -131,9 +131,9 @@ export function MediaField({ title, kind = null, showTitle = true, value, onChan
       {mode === "LINK" && (
         <div className="animate-enter mt-2 flex gap-2">
           <input value={link} onChange={(event) => setLink(event.target.value)} className={INPUT} />
-          <button type="button" disabled={!/^https:\/\/\S+$/.test(link)} onClick={() => (onChange({ url: link.trim() }), setMode("IDLE"))} className="press h-10 shrink-0 rounded-full bg-black px-4 text-sm font-medium text-white disabled:bg-neutral-300">
-            Use link
-          </button>
+          <Button className="shrink-0" disabled={!/^https:\/\/\S+$/.test(link)} onClick={() => (onChange({ url: link.trim() }), setMode("IDLE"))}>
+            Use Link
+          </Button>
         </div>
       )}
     </div>

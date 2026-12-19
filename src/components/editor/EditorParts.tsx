@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowRight, GripVertical, Languages, Plus, Trash2 } from "lucide-react";
-import { type PointerEvent, type ReactNode, useState } from "react";
+import { ArrowRight, Trash2 } from "lucide-react";
+import { type PointerEvent, type ReactNode, useRef, useState } from "react";
 import { FormCard } from "@/components/forms";
 import { Button, CAPS_LABEL, SegmentedControl, enterDelay } from "@/components/ui";
 import { Fields, type JsonSchema, type Lang, isMedia, resolve, typeOf } from "@/components/editor/SchemaForm";
@@ -27,7 +27,7 @@ export interface Part {
 }
 
 const LANGUAGES = [
-  { id: "en", label: "English", icon: Languages },
+  { id: "en", label: "English" },
   { id: "ar", label: "العربية" },
 ] as const;
 
@@ -96,8 +96,10 @@ export function PartForm({ part, item, root, collection, lang, onLang, data, eng
   const { role } = useSession();
   const { data: collections } = useCollections();
   const ctx = { root, lang, collection, collections: collections?.map((entry) => entry.name), canSeeAdvanced: canRestore(role), countChars: part.id === "seo" };
-  // The item being dragged by its handle (team review, 19 Dec: drag instead of arrows).
+  // Team review (19 Dec): press on a row and move it to drag it; a plain click still opens it.
   const [dragged, setDragged] = useState<number | null>(null);
+  const press = useRef<{ index: number; x: number; y: number } | null>(null);
+  const wasDragged = useRef(false);
   const languageSwitch = (
     <div className="flex">
       <SegmentedControl options={LANGUAGES} value={lang} onChange={onLang} label="Language" />
@@ -130,7 +132,7 @@ export function PartForm({ part, item, root, collection, lang, onLang, data, eng
         next.splice(to, 0, ...next.splice(from, 1));
         return next;
       });
-    // The pointer is captured by the handle, so the row under it is found by position (works with touch too).
+    // The pointer is captured by the pressed row, so the row under it is found by position.
     const dragOver = (event: PointerEvent) => {
       const row = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-item]");
       const over = row ? Number(row.dataset.item) : null;
@@ -138,13 +140,17 @@ export function PartForm({ part, item, root, collection, lang, onLang, data, eng
       move(dragged, over);
       setDragged(over);
     };
+    const endDrag = () => {
+      press.current = null;
+      setDragged(null);
+    };
     return (
       <section className="animate-enter panel space-y-4 p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className={CAPS_LABEL}>{part.title}</p>
           {!followsEnglish && (
             <Button onClick={() => onOpenItem(items.length)}>
-              <Plus className="size-4" /> Add
+              Add
             </Button>
           )}
         </div>
@@ -153,30 +159,42 @@ export function PartForm({ part, item, root, collection, lang, onLang, data, eng
           {count === 0 && <li className="px-3 py-6 text-center text-sm text-neutral-400">{followsEnglish ? "Add items in English first" : "Nothing here yet"}</li>}
           {Array.from({ length: count }, (_, index) => (
             <li key={index} data-item={index} className={`group flex items-center gap-1 rounded-2xl bg-white pr-2 ${dragged === index ? "shadow-md" : ""}`}>
-              <button type="button" onClick={() => onOpenItem(index)} className="min-w-0 flex-1 px-3 py-3 text-left">
+              <button
+                type="button"
+                aria-keyshortcuts={followsEnglish ? undefined : "Alt+ArrowUp Alt+ArrowDown"}
+                onClick={() => !wasDragged.current && onOpenItem(index)}
+                onPointerDown={(event) => {
+                  if (followsEnglish) return;
+                  press.current = { index, x: event.clientX, y: event.clientY };
+                  wasDragged.current = false;
+                }}
+                onPointerMove={(event) => {
+                  const start = press.current;
+                  if (!start) return;
+                  if (dragged !== null) return dragOver(event);
+                  // Only a real move starts a drag, so a click stays a click.
+                  if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < 6) return;
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  wasDragged.current = true;
+                  setDragged(start.index);
+                }}
+                onPointerUp={endDrag}
+                onPointerCancel={endDrag}
+                onKeyDown={(event) => {
+                  // Alt + ↑ / ↓ moves the row from the keyboard.
+                  const to = !event.altKey || followsEnglish ? -1 : event.key === "ArrowUp" ? index - 1 : event.key === "ArrowDown" ? index + 1 : -1;
+                  if (to < 0 || to >= count) return;
+                  event.preventDefault();
+                  move(index, to);
+                  // Rows are kept by position, so the moved item is the row at its new place.
+                  event.currentTarget.closest("ul")?.querySelector<HTMLElement>(`[data-item="${to}"] button`)?.focus();
+                }}
+                className={`min-w-0 flex-1 px-3 py-3 text-left ${dragged === index ? "cursor-grabbing" : ""}`}
+              >
                 <span className="block truncate text-sm font-medium">{itemLabel(englishItems[index] ?? items[index], itemSchema, index)}</span>
               </button>
               {!followsEnglish && (
                 <>
-                  <button
-                    type="button"
-                    aria-label="Drag to reorder (or use the arrow keys)"
-                    onPointerDown={(event) => (event.currentTarget.setPointerCapture(event.pointerId), setDragged(index))}
-                    onPointerMove={dragOver}
-                    onPointerUp={() => setDragged(null)}
-                    onPointerCancel={() => setDragged(null)}
-                    onKeyDown={(event) => {
-                      const to = event.key === "ArrowUp" ? index - 1 : event.key === "ArrowDown" ? index + 1 : -1;
-                      if (to < 0 || to >= count) return;
-                      event.preventDefault();
-                      move(index, to);
-                      // Rows are kept by position, so the moved item's handle is the one at its new place.
-                      event.currentTarget.closest("ul")?.querySelector<HTMLElement>(`[data-item="${to}"] [aria-label^="Drag"]`)?.focus();
-                    }}
-                    className="grid size-8 cursor-grab touch-none place-items-center rounded-full hover-white active:cursor-grabbing"
-                  >
-                    <GripVertical className="size-3.5" />
-                  </button>
                   <button type="button" onClick={() => onListChange((list) => list.filter((_, i) => i !== index))} aria-label="Remove" className="press grid size-8 place-items-center rounded-full hover-white">
                     <Trash2 className="size-3.5" />
                   </button>

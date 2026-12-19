@@ -1,15 +1,16 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { type CollectionInfo, type DocumentSummary, collectionHref, useAllDocuments, useCollections } from "@/lib/api/cms";
 import { formatWhen } from "@/lib/format";
 import { useSession } from "@/store/session";
 import { useStoredState } from "@/hooks/useRemembered";
 import { type Column, DataTable } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
-import { CAPS_LABEL, ErrorState, LoadingState, PageHeader, StatusPill, enterDelay } from "@/components/ui";
+import { ErrorState, LoadingState, PageHeader, StatusPill, enterDelay } from "@/components/ui";
+import { PageTitle } from "@/components/PageTitle";
 
 type Item = DocumentSummary & { collection: CollectionInfo };
 
@@ -34,56 +35,33 @@ function TitleCard({ href, title, index }: { href: string; title: string; index:
   );
 }
 
-/** A section heading with a Type filter on the right; the chosen type is kept in this tab under `storeKey`. */
-function useTypeFilter(storeKey: string, items: Item[], collections: CollectionInfo[]) {
-  const [type, setType] = useStoredState(storeKey, "", "session");
+/** The overview's two lists, each on its own page (/?list=…) opened from its card. */
+const LISTS = [
+  { id: "waiting", title: "Waiting To Publish", empty: "Everything is published" },
+  { id: "recent", title: "Recent Changes", empty: "Nothing changed yet" },
+] as const;
+type ListId = (typeof LISTS)[number]["id"];
+
+/** One list as the CRM's tables: a Type filter, and rows that scroll under fixed headings. */
+function ItemTable({ items, collections, listId, emptyText }: { items: Item[]; collections: CollectionInfo[]; listId: ListId; emptyText: string }) {
+  const router = useRouter();
+  const [type, setType] = useStoredState(`cms:overview:${listId}-type`, "", "session");
   const types = collections.filter((collection) => items.some((item) => item.collection.name === collection.name));
   // A type with nothing in the list any more shows everything.
   const activeType = types.some((collection) => collection.name === type) ? type : "";
-  const heading = (title: string) => (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
-      <h2 className={CAPS_LABEL}>{title}</h2>
-      <Dropdown label="Type" value={activeType} options={[{ value: "", label: "All types" }, ...types.map((collection) => ({ value: collection.name, label: collection.title }))]} onChange={setType} className={`${FILTER} ${activeType ? "text-black" : "text-neutral-600"}`} />
-    </div>
-  );
-  return { heading, shown: items.filter((item) => !activeType || item.collection.name === activeType) };
-}
-
-/** What still waits to be published, as cards like the content types above (team review, 19 Dec); a click opens it. */
-function WaitingCards({ items, collections }: { items: Item[]; collections: CollectionInfo[] }) {
-  const { heading, shown } = useTypeFilter("cms:overview:waiting-type", items.filter((item) => item.status !== "published"), collections);
   return (
-    <section className="mb-6">
-      {heading("Waiting to publish")}
-      {shown.length ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {shown.map((item, index) => (
-            <TitleCard key={`${item.collection.name}-${item.key}`} href={hrefOf(item)} title={item.title} index={index} />
-          ))}
-        </div>
-      ) : (
-        <p className="px-1 text-sm text-neutral-500">Everything is published</p>
-      )}
-    </section>
-  );
-}
-
-/** The latest changes, as the CRM's tables: a type filter, and rows that scroll under fixed headings. */
-function RecentTable({ items, collections }: { items: Item[]; collections: CollectionInfo[] }) {
-  const router = useRouter();
-  const recent = [...items].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, RECENT_COUNT);
-  const { heading, shown } = useTypeFilter("cms:overview:recent-type", recent, collections);
-  return (
-    <section className="mb-4">
-      {heading("Recent changes")}
+    <section className="animate-enter mb-4">
+      <div className="mb-3 flex justify-end">
+        <Dropdown label="Type" value={activeType} options={[{ value: "", label: "All Types" }, ...types.map((collection) => ({ value: collection.name, label: collection.title }))]} onChange={setType} className={`${FILTER} ${activeType ? "text-black" : "text-neutral-600"}`} />
+      </div>
       <DataTable
-        rows={shown}
+        rows={items.filter((item) => !activeType || item.collection.name === activeType)}
         columns={COLUMNS}
         rowKey={(item) => `${item.collection.name}-${item.key}`}
         onRowClick={(item) => router.push(hrefOf(item))}
         pageSize={Infinity}
         minWidth={560}
-        emptyText="Nothing changed yet"
+        emptyText={emptyText}
         mobileCard={(item) => (
           <span className="flex items-center justify-between gap-3">
             <span className="min-w-0">
@@ -100,28 +78,46 @@ function RecentTable({ items, collections }: { items: Item[]; collections: Colle
   );
 }
 
-/** The start page: every content type the backend offers, then what still waits to be published and the latest changes. */
+const rowsOf = (listId: ListId, items: Item[]) => (listId === "waiting" ? items.filter((item) => item.status !== "published") : [...items].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, RECENT_COUNT));
+
+/** Waiting to publish or Recent changes on a page of its own (team review, 19 Dec), opened from its card. */
+function ListPage({ list, items, collections }: { list: (typeof LISTS)[number]; items?: Item[]; collections: CollectionInfo[] }) {
+  return (
+    <>
+      <header className="animate-enter mb-4">
+        <Link href="/" className="group mb-3 inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-black">
+          <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-1" /> Overview
+        </Link>
+        <PageTitle>{list.title}</PageTitle>
+      </header>
+      {items ? <ItemTable items={rowsOf(list.id, items)} collections={collections} listId={list.id} emptyText={list.empty} /> : <LoadingState />}
+    </>
+  );
+}
+
+/** The start page: every content type the backend offers, then the two lists as cards (each opens its own page). */
 export function OverviewScreen() {
   const { user } = useSession();
   const { data: collections, error } = useCollections();
   const { data: items } = useAllDocuments(collections);
+  const listId = useSearchParams().get("list");
+  const openList = LISTS.find((list) => list.id === listId);
   if (error && !collections) return <ErrorState message={error.message} />;
   if (!collections) return <LoadingState />;
+  if (openList) return <ListPage list={openList} items={items} collections={collections} />;
   return (
     <>
-      <PageHeader title={user ? `Hello, ${user.full_name.split(" ")[0]}` : "Website content"} subtitle="Edit a draft, preview it, then publish." />
+      <PageHeader title={user ? `Hello, ${user.full_name.split(" ")[0]}` : "Website Content"} subtitle="Edit a draft, preview it, then publish." />
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {collections.map((collection, index) => (
           <TitleCard key={collection.name} href={collectionHref(collection)} title={collection.title} index={index + 1} />
         ))}
       </div>
-      {/* Nothing shows until the lists have loaded. */}
-      {items && (
-        <>
-          <WaitingCards items={items} collections={collections} />
-          <RecentTable items={items} collections={collections} />
-        </>
-      )}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {LISTS.map((list, index) => (
+          <TitleCard key={list.id} href={`/?list=${list.id}`} title={list.title} index={index} />
+        ))}
+      </div>
     </>
   );
 }

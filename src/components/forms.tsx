@@ -5,7 +5,7 @@ import { Button } from "@/components/ui";
 
 /** Glass pill fields, the same as the rest of the CRM. */
 /** Input boxes: a light grey fill and a thin grey edge, so they show on the white cards; white with a black edge while typing (usability review, 18 Dec). */
-const FIELD_BASE = "w-full border border-neutral-300 bg-neutral-50 px-4 text-sm outline-none transition-all placeholder:text-neutral-400 hover:border-neutral-400 focus:border-black focus:bg-white focus:ring-2 focus:ring-black/10";
+const FIELD_BASE = "w-full border border-neutral-300 bg-neutral-50 px-4 text-sm outline-none transition-all placeholder:text-neutral-400 hover:border-neutral-400 focus:border-black focus:bg-white";
 export const INPUT = `${FIELD_BASE} h-10 rounded-full`;
 export const TEXTAREA = `${FIELD_BASE} resize-y rounded-3xl py-2.5`;
 

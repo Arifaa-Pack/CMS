@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { FIELD_LABEL, INPUT, TEXTAREA } from "@/components/forms";
 import { MapField } from "@/components/editor/MapField";
@@ -9,6 +9,8 @@ import { Dropdown } from "@/components/Dropdown";
 import { DatePicker } from "@/components/DatePicker";
 import { LinkInput, ReferenceList, ReferenceSelect } from "@/components/editor/ReferencePicker";
 import { formatError, formatRuleOf, humanize, isAdvanced, labelOf, referenceOf } from "@/components/editor/fieldRules";
+import { titleCase } from "@/lib/format";
+import { Button } from "@/components/ui";
 
 /**
  * Draws an edit form from a content type's JSON Schema (GET /v1/cms/collections), so a new field or type on the
@@ -156,7 +158,7 @@ function Field({ name, schema: raw, value, english, ctx, onChange }: { name: str
         <Dropdown
           label={title}
           value={String(value ?? "")}
-          options={[{ value: "", label: "Not set" }, ...schema.enum.map((option) => ({ value: String(option), label: humanize(String(option)) }))]}
+          options={[{ value: "", label: "Not Set" }, ...schema.enum.map((option) => ({ value: String(option), label: titleCase(humanize(String(option))) }))]}
           onChange={(next) => onChange(next || undefined)}
           className={INPUT}
         />
@@ -190,7 +192,7 @@ function Field({ name, schema: raw, value, english, ctx, onChange }: { name: str
   }
   return (
     <label className="block">
-      <Label title={title} hint={hint} flag={isNotTranslated ? "Not translated" : undefined} count={ctx.countChars && schema.maxLength ? `${text.length} / ${schema.maxLength}` : undefined} />
+      <Label title={title} hint={hint} flag={isNotTranslated ? "Not Translated" : undefined} count={ctx.countChars && schema.maxLength ? `${text.length} / ${schema.maxLength}` : undefined} />
       {isLink(name, schema) && !isArabic ? (
         <LinkInput label={title} value={text} onChange={onChange} />
       ) : isLong ? (
@@ -369,9 +371,9 @@ function List({ name, title, schema, value, english, ctx, onChange }: { name: st
         ),
       )}
       {!followsEnglish && (
-        <button type="button" onClick={() => (onChange([...items, isPrimitive ? "" : isMedia(itemSchema) ? null : {}]), setOpened((current) => new Set(current).add(items.length)))} className="press flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-neutral-600 hover-white hover:text-black">
-          <Plus className="size-3.5" /> Add {(itemSchema.title || "item").toLowerCase()}
-        </button>
+        <Button variant="secondary" onClick={() => (onChange([...items, isPrimitive ? "" : isMedia(itemSchema) ? null : {}]), setOpened((current) => new Set(current).add(items.length)))}>
+          Add {titleCase(itemSchema.title || "Item")}
+        </Button>
       )}
     </div>
   );

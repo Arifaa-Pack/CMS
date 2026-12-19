@@ -5,17 +5,19 @@
  * A field the backend marks "x-admin": true is technical too, so the backend can take this list over.
  */
 import type { JsonSchema } from "@/components/editor/SchemaForm";
+import { titleCase } from "@/lib/format";
 
 export const humanize = (key: string) => key.replace(/_/g, " ").replace(/^\w/, (letter) => letter.toUpperCase());
 
-/** Readable names for short or raw field names ("Moq text", "Qty"); they win over the schema's title. */
+/** Readable names for short or raw field names ("Moq text", "Qty"); they win over the schema's title. Every word starts
+ * with a capital. */
 const LABELS: Record<string, string> = {
   moq: "Minimum order", moq_text: "Minimum order", min_qty: "Minimum quantity", max_qty: "Maximum quantity",
   qty: "Packing", pcs: "Pieces", carton_qty: "Units per carton", ref: "Reference",
   seo: "SEO", faqs: "FAQs", erp_match: "ERP match words", section_id: "Section id",
   site_url: "Website address", lat: "Latitude", lng: "Longitude",
 };
-export const labelOf = (name: string, schema?: JsonSchema) => LABELS[name] ?? (schema?.title || humanize(name));
+export const labelOf = (name: string, schema?: JsonSchema) => titleCase(LABELS[name] ?? (schema?.title || humanize(name)));
 
 /** Technical fields on every content type (by field name). */
 const ADVANCED = new Set([

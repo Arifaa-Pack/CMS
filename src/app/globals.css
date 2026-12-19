@@ -208,8 +208,9 @@ body {
   }
 }
 
-/* A clear black ring for keyboard users, never for mouse clicks. */
-:focus-visible {
+/* A clear black ring for keyboard users, never for mouse clicks. Text boxes keep only their own black edge
+   (browsers count a clicked text box as focus-visible too, which drew a second line around it). */
+:focus-visible:not(textarea, input:not([type="checkbox"], [type="radio"])) {
   outline: 2px solid var(--foreground);
   outline-offset: 2px;
 }

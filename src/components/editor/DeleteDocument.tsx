@@ -1,6 +1,5 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { deleteDocument } from "@/lib/api/cms";
@@ -17,7 +16,7 @@ export function DeleteDocument({ collection, docKey, isLive }: { collection: str
   if (!isOpen) {
     return (
       <Button variant="secondary" onClick={() => setIsOpen(true)}>
-        <Trash2 className="size-4" /> Delete
+        Delete
       </Button>
     );
   }

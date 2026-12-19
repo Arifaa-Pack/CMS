@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ExternalLink, Eye, History, Languages, Send, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -22,7 +22,7 @@ import { TextInput } from "@/components/forms";
 import { SeoPreview } from "@/components/editor/SeoPreview";
 
 const LANGUAGES = [
-  { id: "en", label: "English", icon: Languages },
+  { id: "en", label: "English" },
   { id: "ar", label: "العربية" },
 ] as const;
 /** The name an editor knows a document by (its English title, name or question), else its key. */
@@ -31,7 +31,8 @@ const statusOf = (doc: DocumentOut) => (doc.draft && doc.published ? "changed" :
 
 /**
  * While there are unsaved changes: a click on a link in the CMS is held (caught before Next.js handles it) and the
- * CMS's own dialog asks first. A reload or closing the tab can only use the browser's box (browsers allow no other).
+ * CMS's own dialog asks first; Cancel in a form asks too. A reload or closing the tab can only use the browser's box
+ * (browsers allow no other).
  */
 function useLeaveWarning(isChanged: boolean) {
   const router = useRouter();
@@ -46,8 +47,6 @@ function useLeaveWarning(isChanged: boolean) {
     const onClick = (event: MouseEvent) => {
       const link = (event.target as Element | null)?.closest?.("a[href]");
       if (!link || link.getAttribute("target") === "_blank" || isLeaving.current) return;
-      // A link to another part of this item keeps the changes on screen, so it doesn't ask.
-      if (new URL(link.getAttribute("href") ?? "", window.location.href).pathname === window.location.pathname) return;
       event.preventDefault();
       event.stopPropagation();
       setLeaveTo(link.getAttribute("href"));
@@ -59,13 +58,12 @@ function useLeaveWarning(isChanged: boolean) {
       document.removeEventListener("click", onClick, true);
     };
   }, [isChanged]);
-  const leave = () => {
-    if (!leaveTo) return;
+  const leave = (target: string) => {
     isLeaving.current = true;
     setLeaveTo(null);
-    router.push(leaveTo);
+    router.push(target);
   };
-  return { leaveTo, stay: () => setLeaveTo(null), leave };
+  return { leaveTo, ask: setLeaveTo, stay: () => setLeaveTo(null), leave };
 }
 
 /** Changes not saved yet, kept on this computer while typing (team review, 19 Dec), so a reload or a crash loses
@@ -118,10 +116,21 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
   const isHome = !part || parts.length === 1;
   const go = (partId: string | null, index: number | null = null) => router.push(`${pathname}${partQuery(partId, index)}`);
   const back = () => (item !== null && part ? go(part.id) : parts.length > 1 && go(null));
-  // What the content was when this part opened, so Cancel can put it back.
-  const partKey = `${part?.id ?? ""}:${item ?? ""}`;
-  const [snapshot, setSnapshot] = useState({ key: partKey, data, sortOrder });
-  if (snapshot.key !== partKey) setSnapshot({ key: partKey, data, sortOrder });
+  /**
+   * Team review (19 Dec), "Leave without saving?" → Leave: a link out of this item goes there; a link inside it (its
+   * cards) or Cancel goes back to the content list, changes thrown away (a one-document type has no list: its cards).
+   * The dialog's Cancel keeps everything as it is.
+   */
+  const leave = () => {
+    const to = leaveWarning.leaveTo;
+    if (!to) return;
+    localStorage.removeItem(copyKey);
+    if (new URL(to, window.location.href).pathname !== pathname) return leaveWarning.leave(to);
+    if (!isSingle) return leaveWarning.leave(`/content/${collection}`);
+    leaveWarning.stay();
+    setData(structuredClone(start ?? { en: {}, ar: {} }));
+    go(null);
+  };
 
   useEffect(() => {
     if (restored) showToast("Your unsaved changes are back");
@@ -164,7 +173,7 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
   const extras = (
     <>
       <Button variant="secondary" disabled={isBusy} onClick={() => void preview()}>
-        <Eye className="size-4" /> Preview
+        Preview
       </Button>
       <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Note" aria-label="Publish note" maxLength={500} className="glass h-10 w-44 min-w-0 flex-1 rounded-full px-4 text-sm shadow-sm outline-none placeholder:text-neutral-400 focus:bg-white md:flex-none" />
     </>
@@ -185,7 +194,7 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
   const website = useWebsite();
   const host = website.url?.replace(/^https?:\/\//, "") ?? "";
   const seoText = (field: string) => String((data[lang]?.seo as Record<string, unknown> | undefined)?.[field] || (english.seo as Record<string, unknown> | undefined)?.[field] || "");
-  const cancel = () => (setData(snapshot.data), setSortOrder(snapshot.sortOrder), back());
+  const cancel = () => (isChanged ? leaveWarning.ask(pathname) : back());
 
   return (
     <>
@@ -196,10 +205,10 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
           <div className="animate-enter panel sticky top-2 z-20 mb-5 flex flex-wrap items-center gap-2 rounded-full! p-2">
             {!part && <SegmentedControl options={LANGUAGES} value={lang} onChange={setLang} label="Language" />}
             <span className="flex-1" />
-            {isChanged && <span className="hidden text-xs font-medium text-neutral-500 md:inline">Unsaved changes</span>}
+            {isChanged && <span className="hidden text-xs font-medium text-neutral-500 md:inline">Unsaved Changes</span>}
             <div className="hidden items-center gap-2 md:flex">{extras}</div>
             <Button className="max-md:px-4" disabled={isBusy || missing.length > 0 || problems.length > 0 || (!isChanged && !doc?.draft)} onClick={() => void publish()}>
-              <Send className="size-4 max-md:hidden" /> Publish
+              Publish
             </Button>
           </div>
           {missing.length > 0 && <p className="mb-3 px-1 text-sm font-medium">Fill in before publishing: {missing.join(", ")}</p>}
@@ -234,7 +243,7 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
             part.id === "seo" ? (
               <SeoPreview address={`${host}${lang === "ar" ? "/ar" : ""}${websitePathOf(collection, docKey, english, website.productPages) ?? ""}`} title={seoText("title") || titleOf(english, docKey)} description={seoText("description")} />
             ) : (
-              !isSingle && part.id === MAIN_PART && <TextInput label="Order in lists" type="number" min={0} step={1} value={sortOrder} onChange={(event) => setSortOrder(Number(event.target.value) || 0)} className="max-w-40" />
+              !isSingle && part.id === MAIN_PART && <TextInput label="Order In Lists" type="number" min={0} step={1} value={sortOrder} onChange={(event) => setSortOrder(Number(event.target.value) || 0)} className="max-w-40" />
             )
           }
         />
@@ -245,16 +254,16 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
       {isHome && (
       <div className="mt-4 flex flex-wrap gap-2">
         <Button variant="secondary" onClick={() => setShowVersions((open) => !open)} disabled={isNew}>
-          <History className="size-4" /> Versions
+          Versions
         </Button>
         {doc?.draft && (
           <Button variant="secondary" disabled={isBusy} onClick={() => setConfirmation({ text: "Discard the draft?", detail: doc.published ? "The live version stays on the website." : "It was never published, so its content is lost.", label: "Discard", run: discard })}>
-            <Trash2 className="size-4" /> Discard draft
+            Discard Draft
           </Button>
         )}
         {doc?.published && !isSingle && (
-          <Button variant="secondary" disabled={isBusy} onClick={() => setConfirmation({ text: "Take it off the website?", detail: "You can publish it again.", label: "Take off", run: () => busy(() => unpublishDocument(collection, docKey)) })}>
-            <Undo2 className="size-4" /> Take off the website
+          <Button variant="secondary" disabled={isBusy} onClick={() => setConfirmation({ text: "Take it off the website?", detail: "You can publish it again.", label: "Take Off", run: () => busy(() => unpublishDocument(collection, docKey)) })}>
+            Take Off The Website
           </Button>
         )}
         {!isNew && !isSingle && <DuplicateDocument collection={collection} data={data} />}
@@ -262,7 +271,7 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
       </div>
       )}
       {confirmation && <ConfirmDialog question={confirmation.text} detail={confirmation.detail} confirmLabel={confirmation.label} onConfirm={() => void confirmation.run().then(() => setConfirmation(null))} onCancel={() => setConfirmation(null)} />}
-      {leaveWarning.leaveTo && <ConfirmDialog question="Leave without saving?" detail="Your changes will be lost." confirmLabel="Leave" onConfirm={() => (localStorage.removeItem(copyKey), leaveWarning.leave())} onCancel={leaveWarning.stay} />}
+      {leaveWarning.leaveTo && <ConfirmDialog question="Leave without saving?" detail="Your changes will be lost." confirmLabel="Leave" onConfirm={leave} onCancel={leaveWarning.stay} />}
       {isHome && showVersions && (
         <div className="mt-4">
           <Section title="Versions">
@@ -312,7 +321,7 @@ export function DocumentEditor({ collection, docKey }: { collection: string; doc
             {/* Team review (19 Dec): the live page, from the website address in Site settings. */}
             {website.url && livePath && (
               <a href={`${website.url}${livePath}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-black underline-offset-4 hover:underline">
-                View on website <ExternalLink className="size-3.5" />
+                View On Website
               </a>
             )}
           </p>

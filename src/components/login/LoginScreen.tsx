@@ -35,15 +35,15 @@ type Step =
 
 const TITLES: Record<Step["name"], string> = {
   SIGN_IN: "Login",
-  CHOOSE: "Verify it's you",
-  CODE: "Verify it's you",
-  NEW_PASSWORD: "Set a new password",
-  FORGOT: "Reset password",
-  RESET: "Reset password",
+  CHOOSE: "Verify It's You",
+  CODE: "Verify It's You",
+  NEW_PASSWORD: "Set A New Password",
+  FORGOT: "Reset Password",
+  RESET: "Reset Password",
 };
 
 /** Input boxes: a light grey fill and a thin grey edge, so they show on the white cards; white with a black edge while typing (usability review, 18 Dec). */
-const INPUT = "h-11 w-full rounded-full border border-neutral-300 bg-neutral-50 px-4 text-sm outline-none transition-all placeholder:text-neutral-400 hover:border-neutral-400 focus:border-black focus:bg-white focus:ring-2 focus:ring-black/10";
+const INPUT = "h-11 w-full rounded-full border border-neutral-300 bg-neutral-50 px-4 text-sm outline-none transition-all placeholder:text-neutral-400 hover:border-neutral-400 focus:border-black focus:bg-white";
 const LINK = "press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black";
 
 function Field({ label, ...props }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
@@ -161,7 +161,7 @@ export function LoginScreen() {
     goTo({ name: "SIGN_IN" }, "Password changed. Log in with the new one.");
   });
 
-  const codeField = <Field label="6-digit code" autoFocus value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} inputMode="numeric" autoComplete="one-time-code" minLength={6} maxLength={6} />;
+  const codeField = <Field label="6-Digit Code" autoFocus value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} inputMode="numeric" autoComplete="one-time-code" minLength={6} maxLength={6} />;
   const newPasswordField = (
     <PasswordField label={`New password (at least ${MIN_PASSWORD_LENGTH} characters)`} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" minLength={MIN_PASSWORD_LENGTH} />
   );
@@ -194,12 +194,12 @@ export function LoginScreen() {
             <p className="text-center text-sm font-semibold text-black">How do you want to get your code?</p>
             {step.challenge.methods.includes("totp") && (
               <button type="button" disabled={isBusy} onClick={() => goTo({ name: "CODE", challenge: step.challenge, method: "totp" })} className="press h-11 w-full rounded-full bg-black text-sm font-medium text-white shadow-md hover:bg-neutral-800 disabled:bg-neutral-400">
-                Authenticator app
+                Authenticator App
               </button>
             )}
             {step.challenge.methods.includes("email") && (
               <button type="button" disabled={isBusy} onClick={submit(() => askForEmailCode(step.challenge))} className="press glass h-11 w-full rounded-full text-sm font-medium shadow-sm hover-white disabled:opacity-50">
-                {isBusy ? "Sending" : "Send code to my email"}
+                {isBusy ? "Sending" : "Send Code To My Email"}
               </button>
             )}
             {!step.challenge.methods.includes("totp") && <p className="text-center text-xs text-neutral-400">Set up the authenticator app after signing in</p>}
@@ -219,12 +219,12 @@ export function LoginScreen() {
             <div className="flex justify-center gap-1">
               {step.method === "email" && (
                 <button type="button" disabled={isBusy} onClick={submit(() => askForEmailCode(step.challenge))} className={LINK}>
-                  Send again
+                  Send Again
                 </button>
               )}
               {/* Back to the choice, so the person can switch between the app and the email code. */}
               <button type="button" onClick={() => goTo({ name: "CHOOSE", challenge: step.challenge })} className={`${LINK} text-sm! font-bold! text-black!`}>
-                Use another way
+                Use Another Way
               </button>
             </div>
           </form>
@@ -235,7 +235,7 @@ export function LoginScreen() {
             <p className="text-center text-sm text-neutral-500">Replace your one-time password before you start.</p>
             {newPasswordField}
             {message && <p className="text-sm font-medium">{message}</p>}
-            <SubmitButton isBusy={isBusy}>Save and continue</SubmitButton>
+            <SubmitButton isBusy={isBusy}>Save And Continue</SubmitButton>
           </form>
         )}
 
@@ -243,7 +243,7 @@ export function LoginScreen() {
           <form onSubmit={handleForgot} className="mt-8 space-y-4">
             <Field label="Email" type="email" autoFocus value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="username" />
             {message && <p className="text-sm font-medium">{message}</p>}
-            <SubmitButton isBusy={isBusy}>Send code</SubmitButton>
+            <SubmitButton isBusy={isBusy}>Send Code</SubmitButton>
             <button type="button" onClick={() => goTo({ name: "SIGN_IN" })} className={`${LINK} mx-auto block text-sm! font-bold! text-black!`}>
               Back
             </button>
@@ -255,7 +255,7 @@ export function LoginScreen() {
             {message && <p className="text-center text-sm text-neutral-500">{message}</p>}
             {codeField}
             {newPasswordField}
-            <SubmitButton isBusy={isBusy}>Change password</SubmitButton>
+            <SubmitButton isBusy={isBusy}>Change Password</SubmitButton>
             <button type="button" onClick={() => goTo({ name: "SIGN_IN" })} className={`${LINK} mx-auto block text-sm! font-bold! text-black!`}>
               Back
             </button>
