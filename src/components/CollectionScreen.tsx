@@ -81,8 +81,9 @@ export function CollectionScreen({ collection }: { collection: string }) {
   const { data: collections } = useCollections();
   const { data: documents, error } = useDocuments(collection);
   const [isAdding, setIsAdding] = useState(false);
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<StatusFilter>("");
+  // Kept in this tab, so back from an item finds the list as it was.
+  const [search, setSearch] = useStoredState(`cms:search:${collection}`, "", "session");
+  const [status, setStatus] = useStoredState<StatusFilter>(`cms:status:${collection}`, "", "session");
   const [sortBy, setSortBy] = useStoredState<SortBy>(`cms:sort:${collection}`, "");
   // Team review (19 Dec): ticked items, to publish, take off or delete many at once (e.g. the ERP import's new drafts).
   const [chosen, setChosen] = useState<Set<string>>(() => new Set());
@@ -184,6 +185,7 @@ export function CollectionScreen({ collection }: { collection: string }) {
         </div>
       )}
       <DataTable
+        rememberPageAs={`cms:${collection}`}
         rows={shown}
         columns={columns}
         rowKey={(document) => document.key}

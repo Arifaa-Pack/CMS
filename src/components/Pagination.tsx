@@ -2,22 +2,30 @@
 
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useStoredState } from "@/hooks/useRemembered";
 
 export const PAGE_SIZE = 20;
 /** How many page numbers show at once (usability review, 18 Dec: "1 2 3" tabs). */
 const VISIBLE_PAGES = 3;
 
+/** A chosen page with the list length it was chosen for. */
+interface PageSpot {
+  page: number;
+  length: number;
+}
+const FIRST_PAGE: PageSpot = { page: 1, length: -1 };
+
 /**
  * Splits a list into pages. Going back to page 1 when the list changes size (a search or a filter), so a
- * shorter list never opens on an empty page.
+ * shorter list never opens on an empty page. With `rememberAs`, the page is kept in this tab, so back from an item
+ * opens the same page.
  */
-export function usePaging<Item>(items: Item[], pageSize = PAGE_SIZE) {
-  const [page, setPage] = useState(1);
-  const [seenLength, setSeenLength] = useState(items.length);
-  if (seenLength !== items.length) {
-    setSeenLength(items.length);
-    setPage(1);
-  }
+export function usePaging<Item>(items: Item[], pageSize = PAGE_SIZE, rememberAs?: string) {
+  const [ownSpot, setOwnSpot] = useState(FIRST_PAGE);
+  const [storedSpot, setStoredSpot] = useStoredState(`page:${rememberAs}`, FIRST_PAGE, "session");
+  const [spot, setSpot] = rememberAs ? [storedSpot, setStoredSpot] : [ownSpot, setOwnSpot];
+  const page = spot.length === items.length ? spot.page : 1;
+  const setPage = (next: number) => setSpot({ page: next, length: items.length });
   const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
   const current = Math.min(page, pageCount);
   const start = (current - 1) * pageSize;

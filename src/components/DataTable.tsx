@@ -31,6 +31,8 @@ interface DataTableProps<Row> {
   cardHasButtons?: boolean;
   /** Rows per page; longer lists get ‹ 1 2 3 › page tabs under them. */
   pageSize?: number;
+  /** Keeps the page in this tab under this name, so back from a row opens the same page. */
+  rememberPageAs?: string;
   /** Extra content opened under the active row (e.g. a buyer's deals), across the full width. */
   expanded?: (row: Row) => ReactNode;
 }
@@ -54,8 +56,8 @@ export const TABLE_TD = "px-4 py-3.5 align-middle";
 export const TABLE_BODY = "divide-y divide-dashed divide-neutral-200";
 
 /** The list layout every records screen shares: fixed columns, a main line and a grey line per cell. */
-export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", mobileCard, cardHasButtons = false, pageSize = PAGE_SIZE, expanded }: DataTableProps<Row>) {
-  const paging = usePaging(rows, pageSize);
+export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", mobileCard, cardHasButtons = false, pageSize = PAGE_SIZE, rememberPageAs, expanded }: DataTableProps<Row>) {
+  const paging = usePaging(rows, pageSize, rememberPageAs);
   if (rows.length === 0) {
     return (
       <div className="animate-enter panel flex flex-col items-center py-16 text-center">

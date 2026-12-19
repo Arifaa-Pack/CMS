@@ -12,12 +12,15 @@ type Item = DocumentSummary & { collection: CollectionInfo };
 /** How many latest changes the overview shows. */
 const RECENT_COUNT = 8;
 
-/** One content type, as a link. Compact, two per row on a phone. */
-function CollectionCard({ collection, index }: { collection: CollectionInfo; index: number }) {
+/** One content type, as a card like the editor's parts (e.g. Hero section): its title, its first items' names. */
+function CollectionCard({ collection, summary, index }: { collection: CollectionInfo; summary?: string; index: number }) {
   return (
     <Link href={collectionHref(collection)} className="group animate-enter lift panel flex items-center justify-between gap-3 p-4 sm:p-5" style={enterDelay(index)}>
-      <span className="min-w-0 text-sm leading-snug font-medium sm:truncate">{collection.title}</span>
-      <ArrowRight className="hidden size-4 shrink-0 text-neutral-400 transition-transform duration-500 group-hover:translate-x-1 group-hover:text-black sm:block" />
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-medium">{collection.title}</span>
+        {summary && <span className="mt-0.5 block truncate text-xs text-neutral-500">{summary}</span>}
+      </span>
+      <ArrowRight className="size-4 shrink-0 text-neutral-400 transition-transform duration-500 group-hover:translate-x-1 group-hover:text-black" />
     </Link>
   );
 }
@@ -60,7 +63,7 @@ function ItemList({ title, items, empty }: { title: string; items: Item[]; empty
 }
 
 /**
- * The start page: what still waits to be published, the latest changes, then every content type the backend offers.
+ * The start page: every content type the backend offers first, then what still waits to be published and the latest changes.
  */
 export function OverviewScreen() {
   const { user } = useSession();
@@ -69,10 +72,17 @@ export function OverviewScreen() {
   if (error && !collections) return <ErrorState message={error.message} />;
   if (!collections) return <LoadingState />;
   const all = items ?? [];
+  // A card's line: its first items' names, as on the editor's cards.
+  const summaryOf = (collection: CollectionInfo) => items && (all.filter((item) => item.collection.name === collection.name).slice(0, 4).map((item) => item.title).join(" · ") || "Empty");
   const recent = [...all].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, RECENT_COUNT);
   return (
     <>
       <PageHeader title={user ? `Hello, ${user.full_name.split(" ")[0]}` : "Website content"} subtitle="Edit a draft, preview it, then publish." />
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {collections.map((collection, index) => (
+          <CollectionCard key={collection.name} collection={collection} summary={collection.single ? undefined : summaryOf(collection)} index={index + 1} />
+        ))}
+      </div>
       {/* Nothing shows until the lists have loaded. */}
       {items && (
         <>
@@ -80,11 +90,6 @@ export function OverviewScreen() {
           {recent.length > 0 && <ItemList title="Recent changes" items={recent} empty={{ icon: CircleCheck, text: "" }} />}
         </>
       )}
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
-        {collections.map((collection, index) => (
-          <CollectionCard key={collection.name} collection={collection} index={index + 1} />
-        ))}
-      </div>
     </>
   );
 }

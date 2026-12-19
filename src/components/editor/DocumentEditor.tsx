@@ -154,7 +154,7 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
       <Button variant="secondary" disabled={isBusy} onClick={() => void preview()}>
         <Eye className="size-4" /> Preview
       </Button>
-      <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Note (optional)" aria-label="Publish note" maxLength={500} className="glass h-10 w-44 min-w-0 flex-1 rounded-full px-4 text-sm shadow-sm outline-none placeholder:text-neutral-400 focus:bg-white md:flex-none" />
+      <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Note" aria-label="Publish note" maxLength={500} className="glass h-10 w-44 min-w-0 flex-1 rounded-full px-4 text-sm shadow-sm outline-none placeholder:text-neutral-400 focus:bg-white md:flex-none" />
     </>
   );
 

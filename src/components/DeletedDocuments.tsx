@@ -10,6 +10,7 @@ import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
 import { formatWhen } from "@/lib/format";
 import { humanize, labelOf } from "@/components/editor/fieldRules";
+import { useStoredState } from "@/hooks/useRemembered";
 
 /** A stored value in words: text as it is, a switch as Yes / No, a list of words joined, anything bigger as a count. */
 function readable(value: unknown): ReactNode {
@@ -53,8 +54,9 @@ export function DeletedDocuments() {
   const { data: items, error } = useDeletedDocuments(canSee);
   const { data: collections } = useCollections();
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [type, setType] = useState("");
+  // Kept in this tab, so the list is as it was when you come back.
+  const [search, setSearch] = useStoredState("cms:search:deleted", "", "session");
+  const [type, setType] = useStoredState("cms:type:deleted", "", "session");
   const typeTitle = (name: string) => collections?.find((collection) => collection.name === name)?.title ?? humanize(name);
 
   if (!canSee) return <ErrorState message="Only the manager or the MD sees deleted items" />;
@@ -93,6 +95,7 @@ export function DeletedDocuments() {
         />
       </div>
       <DataTable
+        rememberPageAs="cms:deleted"
         rows={shown}
         columns={columns}
         rowKey={keyOf}

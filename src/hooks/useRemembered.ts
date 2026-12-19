@@ -6,7 +6,13 @@ import { useCallback, useSyncExternalStore } from "react";
  * Team review (18 Dec): a page keeps its chosen tab and filters after a refresh.
  * - The tab lives in the address (?tab=…), so a copied link opens the same tab.
  * - Filters live in the browser (localStorage), per page.
+ * - A list's search and page live in this tab only (sessionStorage): back from an item finds the list as it was, and a
+ *   new tab starts clean.
  */
+
+/** "local": kept in this browser; "session": kept while this tab is open. */
+type Store = "local" | "session";
+const storeOf = (store: Store) => (store === "local" ? window.localStorage : window.sessionStorage);
 
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
@@ -47,10 +53,10 @@ const storageKey = (key: string) => `arifaa.${key}`;
 /** The parsed value per raw text, so the same stored text always gives the same object (a stable snapshot). */
 const parsed = new Map<string, unknown>();
 
-function readStored<T>(key: string, fallback: T): T {
+function readStored<T>(key: string, fallback: T, store: Store): T {
   let raw: string | null = null;
   try {
-    raw = window.localStorage.getItem(storageKey(key));
+    raw = storeOf(store).getItem(storageKey(key));
   } catch {
     return fallback;
   }
@@ -66,22 +72,22 @@ function readStored<T>(key: string, fallback: T): T {
 }
 
 /** A filter kept in the browser under `key`; the fallback must be a constant (not a new object on every render). */
-export function useStoredState<T>(key: string, fallback: T): [T, (next: T) => void] {
+export function useStoredState<T>(key: string, fallback: T, store: Store = "local"): [T, (next: T) => void] {
   const value = useSyncExternalStore(
     subscribe,
-    () => readStored(key, fallback),
+    () => readStored(key, fallback, store),
     () => fallback,
   );
   const setValue = useCallback(
     (next: T) => {
       try {
-        window.localStorage.setItem(storageKey(key), JSON.stringify(next));
+        storeOf(store).setItem(storageKey(key), JSON.stringify(next));
       } catch {
         // Private mode or a full store: the filter still works until the refresh.
       }
       notify();
     },
-    [key],
+    [key, store],
   );
   return [value, setValue];
 }

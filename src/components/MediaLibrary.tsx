@@ -10,7 +10,8 @@ import { MediaThumb, VideoPlayer } from "@/components/editor/MediaField";
 import { Button, CAPS_LABEL, ErrorState, LoadingState, PageHeader, enterDelay } from "@/components/ui";
 import { SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
-import { Pagination, usePaging } from "@/components/Pagination";
+import { PAGE_SIZE, Pagination, usePaging } from "@/components/Pagination";
+import { useStoredState } from "@/hooks/useRemembered";
 
 const KINDS = [
   { value: "all", label: "All files" },
@@ -95,7 +96,7 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
         <div className="space-y-3">
           <p className={CAPS_LABEL}>Delete this file?</p>
           <p className="text-xs text-neutral-500">Pages that use it keep it. The manager or the MD can restore it.</p>
-          <TextInput label="Reason (optional)" autoFocus value={deleteReason} onChange={(event) => setDeleteReason(event.target.value)} maxLength={500} />
+          <TextInput label="Reason" autoFocus value={deleteReason} onChange={(event) => setDeleteReason(event.target.value)} maxLength={500} />
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => void deleteMedia(item, deleteReason).then((deleted) => deleted && onDeleted(item))}>Delete</Button>
             <Button variant="secondary" onClick={() => setDeleteReason(null)}>
@@ -110,19 +111,20 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
 
 /** §3 Media: images up to 15 MB, videos 300 MB, PDFs 30 MB, 3D models 50 MB, sent straight from the browser to storage. */
 export function MediaLibrary() {
-  const [kind, setKind] = useState<Kind>("all");
+  // Kept in this tab (the sort in this browser), so back from another page finds the library as it was.
+  const [kind, setKind] = useStoredState<Kind>("cms:media:kind", "all", "session");
   const { data: media, error } = useMedia(kind === "all" ? undefined : kind);
   const fileInput = useRef<HTMLInputElement>(null);
   // The file being sent and how much of it (0–1), for the progress bar.
   const [uploading, setUploading] = useState<{ name: string; progress: number } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [search, setSearch] = useState("");
-  const [sortBy, setSortBy] = useState<SortBy>("");
-  const [isMissingAltOnly, setIsMissingAltOnly] = useState(false);
+  const [search, setSearch] = useStoredState("cms:media:search", "", "session");
+  const [sortBy, setSortBy] = useStoredState<SortBy>("cms:media:sort", "");
+  const [isMissingAltOnly, setIsMissingAltOnly] = useStoredState("cms:media:missing-alt", false, "session");
   const needle = search.trim().toLowerCase();
   const filtered = media?.filter((item) => (!needle || item.filename.toLowerCase().includes(needle)) && (!isMissingAltOnly || (item.content_type.startsWith("image/") && !item.alt.en))) ?? [];
   const shown = sortBy === "SIZE" ? [...filtered].sort((a, b) => b.size_bytes - a.size_bytes) : sortBy === "NAME" ? [...filtered].sort((a, b) => a.filename.localeCompare(b.filename)) : filtered;
-  const paging = usePaging(shown);
+  const paging = usePaging(shown, PAGE_SIZE, "cms:media");
   const { role } = useSession();
   // The API has no list of deleted files, so the ones deleted here stay restorable until the page is left.
   const [recentlyDeleted, setRecentlyDeleted] = useState<MediaItem[]>([]);
@@ -171,7 +173,7 @@ export function MediaLibrary() {
         <button
           type="button"
           aria-pressed={isMissingAltOnly}
-          onClick={() => setIsMissingAltOnly((only) => !only)}
+          onClick={() => setIsMissingAltOnly(!isMissingAltOnly)}
           className={`press h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm transition-colors ${isMissingAltOnly ? "bg-black text-white" : "glass text-neutral-600 hover-white"}`}
         >
           Missing alt text

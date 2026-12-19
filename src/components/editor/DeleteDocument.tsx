@@ -33,7 +33,7 @@ export function DeleteDocument({ collection, docKey, isLive }: { collection: str
         <p className="text-sm text-neutral-600">
           {isLive ? "It comes off the website first. " : ""}Every version is kept: the manager or the MD can restore it as a draft.
         </p>
-        <TextInput label="Reason (optional)" autoFocus value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} />
+        <TextInput label="Reason" autoFocus value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} />
       </FormCard>
     </div>
   );
