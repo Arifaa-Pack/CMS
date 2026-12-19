@@ -3,7 +3,7 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, Plus, Send, Trash2, Undo2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { type BulkAction, type DocumentSummary, runOnMany, saveOrder, useCollections, useDocuments } from "@/lib/api/cms";
+import { type BulkAction, type DocumentSummary, authorLabel, runOnMany, saveOrder, useCollections, useDocuments } from "@/lib/api/cms";
 import { ConfirmButton } from "@/components/ConfirmButton";
 import { Button, ErrorState, LoadingState, PageHeader, StatusPill } from "@/components/ui";
 import { FormCard, TextInput } from "@/components/forms";
@@ -61,13 +61,15 @@ const sorted = (documents: DocumentSummary[], by: SortBy) => {
 };
 
 /** #355 (19 Dec): the document's first picture, if it has one. */
-const Thumbnail = ({ document }: { document: DocumentSummary }) =>
-  document.thumbnail ? (
-    // eslint-disable-next-line @next/next/no-img-element -- a small preview from the media library or an outside link
-    <img src={document.thumbnail} alt="" loading="lazy" className="size-10 shrink-0 rounded-xl bg-neutral-100 object-cover" />
-  ) : (
-    <span className="size-10 shrink-0 rounded-xl bg-neutral-100" aria-hidden />
-  );
+/** The first picture; an empty tile when there is none or it doesn't load (the imported products point at the
+ * new website's images, which www.arifapack.com serves only once the new site is live). */
+function Thumbnail({ document }: { document: DocumentSummary }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  if (!document.thumbnail || failed === document.thumbnail) return <span className="size-10 shrink-0 rounded-xl bg-neutral-100" aria-hidden />;
+  const src = document.thumbnail;
+  // eslint-disable-next-line @next/next/no-img-element -- a small preview from the media library or an outside link
+  return <img src={src} alt="" loading="lazy" onError={() => setFailed(src)} className="size-10 shrink-0 rounded-xl bg-neutral-100 object-cover" />;
+}
 
 /**
  * 19 Dec walk-through (CMS, P1): 78 products are mostly "Aluminium Container & Lid"; the backend's title now carries the
@@ -98,7 +100,7 @@ const COLUMNS: Column<DocumentSummary>[] = [
     ),
     width: "24%",
   },
-  { label: "Changed", cell: (document) => formatWhen(document.updated_at), sub: (document) => (document.updated_by ? `by ${document.updated_by}` : undefined), width: "24%" },
+  { label: "Changed", cell: (document) => formatWhen(document.updated_at), sub: (document) => (document.updated_by ? `by ${authorLabel(document.updated_by)}` : undefined), width: "24%" },
 ];
 
 /** A new document needs its key: the short name in its address (e.g. ac-8325), lower case, never changed later. */
@@ -295,7 +297,7 @@ export function CollectionScreen({ collection }: { collection: string }) {
                 <span className="block truncate text-sm font-medium">{document.title}</span>
                 <span className="block truncate text-xs text-neutral-500">
                   {formatWhen(document.updated_at)}
-                  {document.updated_by ? ` · ${document.updated_by}` : ""}
+                  {document.updated_by ? ` · ${authorLabel(document.updated_by)}` : ""}
                 </span>
               </span>
             </span>
