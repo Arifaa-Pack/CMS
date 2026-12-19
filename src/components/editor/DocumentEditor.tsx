@@ -3,9 +3,9 @@
 import { ArrowLeft, ExternalLink, Eye, History, Languages, Send, Trash2, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
-  type DocumentOut, type LocalizedData, discardDraft, isCrmDraft, isErpDraft, publishDocument, saveDraft, startPreview, unpublishDocument, useCollections, useDocument, useWebsite, websitePathOf,
+  type DocumentOut, type LocalizedData, discardDraft, publishDocument, saveDraft, startPreview, unpublishDocument, useCollections, useDocument, useWebsite, websitePathOf,
 } from "@/lib/api/cms";
 import { DeleteDocument } from "@/components/editor/DeleteDocument";
 import { DuplicateDocument } from "@/components/editor/DuplicateDocument";
@@ -36,12 +36,18 @@ const statusOf = (doc: DocumentOut) => (doc.draft && doc.published ? "changed" :
 function useLeaveWarning(isChanged: boolean) {
   const router = useRouter();
   const [leaveTo, setLeaveTo] = useState<string | null>(null);
+  // Set once "Leave" is chosen, so nothing asks again while the next page loads.
+  const isLeaving = useRef(false);
   useEffect(() => {
     if (!isChanged) return;
-    const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!isLeaving.current) event.preventDefault();
+    };
     const onClick = (event: MouseEvent) => {
       const link = (event.target as Element | null)?.closest?.("a[href]");
-      if (!link || link.getAttribute("target") === "_blank") return;
+      if (!link || link.getAttribute("target") === "_blank" || isLeaving.current) return;
+      // A link to another part of this item keeps the changes on screen, so it doesn't ask.
+      if (new URL(link.getAttribute("href") ?? "", window.location.href).pathname === window.location.pathname) return;
       event.preventDefault();
       event.stopPropagation();
       setLeaveTo(link.getAttribute("href"));
@@ -53,7 +59,13 @@ function useLeaveWarning(isChanged: boolean) {
       document.removeEventListener("click", onClick, true);
     };
   }, [isChanged]);
-  return { leaveTo, stay: () => setLeaveTo(null), leave: () => leaveTo && router.push(leaveTo) };
+  const leave = () => {
+    if (!leaveTo) return;
+    isLeaving.current = true;
+    setLeaveTo(null);
+    router.push(leaveTo);
+  };
+  return { leaveTo, stay: () => setLeaveTo(null), leave };
 }
 
 /** Changes not saved yet, kept on this computer while typing (team review, 19 Dec), so a reload or a crash loses
@@ -227,7 +239,7 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
           }
         />
       ) : (
-        <PartCards parts={parts} english={english} root={schema} onOpen={(partId) => go(partId)} />
+        <PartCards parts={parts} onOpen={(partId) => go(partId)} />
       )}
 
       {isHome && (
@@ -304,10 +316,6 @@ export function DocumentEditor({ collection, docKey }: { collection: string; doc
               </a>
             )}
           </p>
-          {/* 4 Dec: an ERP import in the CRM put the new packing in this draft; the editor checks it and publishes. */}
-          {doc?.draft && isErpDraft(doc.draft.author) && <p className="mt-2 inline-block rounded-full bg-black px-3 py-1 text-xs font-medium text-white">New packing from the ERP import: check it and publish</p>}
-          {/* #173 / #205 (16 Dec): a new product from the CRM (an ERP item with no website page, or one the manager added) */}
-          {doc?.draft && !doc.published && isCrmDraft(doc.draft.author) && <p className="mt-2 inline-block rounded-full bg-black px-3 py-1 text-xs font-medium text-white">New product from the CRM catalogue: check it and publish</p>}
         </div>
       </header>
       {/* A fresh form whenever the stored draft or live version changes (after a save, publish or restore). */}

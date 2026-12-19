@@ -56,22 +56,13 @@ export function itemLabel(item: unknown, itemSchema: JsonSchema, index: number) 
   return label ? String(label) : `${itemSchema.title || "Item"} ${index + 1}`;
 }
 
-/** The parts as cards; a click opens one. A list shows its first items' names under its title. */
-export function PartCards({ parts, english, root, onOpen }: { parts: Part[]; english: Record_; root: JsonSchema; onOpen: (part: string) => void }) {
-  const summary = (part: Part) => {
-    if (part.kind !== "list") return undefined;
-    const items = Array.isArray(english[part.id]) ? (english[part.id] as unknown[]) : [];
-    const itemSchema = resolve(part.schema.items, root);
-    return items.slice(0, 4).map((item, index) => itemLabel(item, itemSchema, index)).join(" · ") || "Empty";
-  };
+/** The parts as cards; a click opens one. */
+export function PartCards({ parts, onOpen }: { parts: Part[]; onOpen: (part: string) => void }) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {parts.map((part, index) => (
         <button key={part.id} type="button" onClick={() => onOpen(part.id)} className="group animate-enter lift panel flex items-center justify-between gap-3 p-4 text-left sm:p-5" style={enterDelay(index)}>
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-medium">{part.title}</span>
-            {summary(part) && <span className="mt-0.5 block truncate text-xs text-neutral-500">{summary(part)}</span>}
-          </span>
+          <span className="min-w-0 truncate text-sm font-medium">{part.title}</span>
           <ArrowRight className="size-4 shrink-0 text-neutral-400 transition-transform duration-500 group-hover:translate-x-1 group-hover:text-black" />
         </button>
       ))}
@@ -161,7 +152,7 @@ export function PartForm({ part, item, root, collection, lang, onLang, data, eng
         <ul className="divide-y divide-dashed divide-neutral-200">
           {count === 0 && <li className="px-3 py-6 text-center text-sm text-neutral-400">{followsEnglish ? "Add items in English first" : "Nothing here yet"}</li>}
           {Array.from({ length: count }, (_, index) => (
-            <li key={index} data-item={index} className={`group flex items-center gap-1 rounded-2xl pr-2 transition-colors hover-white ${dragged === index ? "bg-white shadow-md" : ""}`}>
+            <li key={index} data-item={index} className={`group flex items-center gap-1 rounded-2xl bg-white pr-2 ${dragged === index ? "shadow-md" : ""}`}>
               <button type="button" onClick={() => onOpenItem(index)} className="min-w-0 flex-1 px-3 py-3 text-left">
                 <span className="block truncate text-sm font-medium">{itemLabel(englishItems[index] ?? items[index], itemSchema, index)}</span>
               </button>

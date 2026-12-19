@@ -49,7 +49,8 @@ export const TABLE_CARD = "panel [background:#fff] overflow-x-auto p-2";
  * cut or wraps inside its column), and on a laptop / desktop it is at most 70% of the screen high: more rows scroll
  * inside it under headings that stay in place. Phones keep the page's own scroll.
  */
-export const TABLE_LIMITS = "scroll-thin lg:max-h-[70vh] lg:overflow-y-auto [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-white";
+// 19 Dec (as the CRM): no top padding where it scrolls (the headings take that room instead), so rows never show above the headings.
+export const TABLE_LIMITS = "scroll-thin lg:max-h-[70vh] lg:overflow-y-auto lg:pt-0 lg:[&_thead_th]:pt-5 [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-10 [&_thead_th]:bg-white";
 export const TABLE_HEAD_ROW = `text-left ${CAPS_LABEL}`;
 export const TABLE_TH = "px-4 py-3";
 export const TABLE_TD = "px-4 py-3.5 align-middle";

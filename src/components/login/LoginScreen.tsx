@@ -74,7 +74,7 @@ function PasswordField({ label, ...props }: { label: string } & InputHTMLAttribu
 function SubmitButton({ isBusy, children }: { isBusy: boolean; children: ReactNode }) {
   return (
     <button type="submit" disabled={isBusy} className="press h-11 w-full rounded-full bg-black text-sm font-medium text-white shadow-md hover:bg-neutral-800 disabled:bg-neutral-400">
-      {isBusy ? "Please wait…" : children}
+      {isBusy ? "Please wait" : children}
     </button>
   );
 }
@@ -199,7 +199,7 @@ export function LoginScreen() {
             )}
             {step.challenge.methods.includes("email") && (
               <button type="button" disabled={isBusy} onClick={submit(() => askForEmailCode(step.challenge))} className="press glass h-11 w-full rounded-full text-sm font-medium shadow-sm hover-white disabled:opacity-50">
-                {isBusy ? "Sending…" : "Send code to my email"}
+                {isBusy ? "Sending" : "Send code to my email"}
               </button>
             )}
             {!step.challenge.methods.includes("totp") && <p className="text-center text-xs text-neutral-400">Set up the authenticator app after signing in</p>}

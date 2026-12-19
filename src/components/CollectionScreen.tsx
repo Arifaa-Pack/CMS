@@ -69,7 +69,7 @@ function NewDocument({ collection, existing, onCancel }: { collection: string; e
   const isTaken = existing.includes(key);
   return (
     <FormCard title="New" submitLabel="Create" canSubmit={KEY_PATTERN.test(key) && !isTaken} onCancel={onCancel} onSubmit={() => router.push(`/content/${collection}/${key}`)}>
-      <TextInput label="Web address name" autoFocus placeholder="e.g. foil-container-8325" value={key} onChange={(event) => setKey(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} className="max-w-sm" />
+      <TextInput label="Web address name" autoFocus value={key} onChange={(event) => setKey(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} className="max-w-sm" />
       <p className="px-1 text-xs text-neutral-500">{isTaken ? "This name is already used" : "Lower-case letters, numbers and dashes. It can't be changed later."}</p>
     </FormCard>
   );

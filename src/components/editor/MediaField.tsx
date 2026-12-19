@@ -130,7 +130,7 @@ export function MediaField({ title, kind = null, showTitle = true, value, onChan
       {mode === "PICK" && <Picker kind={kind} onPick={(item) => (onChange({ asset_id: item.id }), setMode("IDLE"))} onClose={() => setMode("IDLE")} />}
       {mode === "LINK" && (
         <div className="animate-enter mt-2 flex gap-2">
-          <input value={link} onChange={(event) => setLink(event.target.value)} placeholder="https://www.youtube.com/watch?v=…" className={INPUT} />
+          <input value={link} onChange={(event) => setLink(event.target.value)} className={INPUT} />
           <button type="button" disabled={!/^https:\/\/\S+$/.test(link)} onClick={() => (onChange({ url: link.trim() }), setMode("IDLE"))} className="press h-10 shrink-0 rounded-full bg-black px-4 text-sm font-medium text-white disabled:bg-neutral-300">
             Use link
           </button>
