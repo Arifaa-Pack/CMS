@@ -273,3 +273,9 @@ input[role="combobox"]::placeholder {
   font-weight: 600;
   letter-spacing: 0.025em;
 }
+
+/* Edge draws its own eye (and clear ×) in password boxes, next to ours: hide Edge's, so only one shows (21 Dec). */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
