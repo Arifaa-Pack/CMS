@@ -1,4 +1,5 @@
 import { GlassBackdrop } from "@/components/GlassBackdrop";
+import { NavigationSpinner } from "@/components/PageSpinner";
 import { Sidebar, TopBar } from "@/components/Shell";
 import { CmsOnly, SessionProvider } from "@/store/session";
 
@@ -16,6 +17,7 @@ export default function CmsLayout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </CmsOnly>
+      <NavigationSpinner />
     </SessionProvider>
   );
 }
