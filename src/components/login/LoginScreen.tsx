@@ -174,7 +174,6 @@ export function LoginScreen() {
         <BrandMark size={56} className="mx-auto block" />
         {/* Usability review (18 Dec): the title, the field labels and "Forgot Password?" are black and bold. */}
         <h1 className="mt-4 text-center text-3xl font-bold tracking-tight text-black">{TITLES[step.name]}</h1>
-        <p className="mt-1 text-center text-xs tracking-widest text-neutral-400 uppercase">Arifa CMS</p>
 
         {step.name === "SIGN_IN" && (
           <form onSubmit={handleSignIn} className="mt-8 space-y-4">
