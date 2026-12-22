@@ -1,0 +1,281 @@
+@import "tailwindcss";
+
+:root {
+  --background: #e0e0e0;
+  --foreground: #0a0a0a;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-inter);
+  /* One calm motion style for the whole CRM: every `transition-*` class without its own duration uses this. */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --default-transition-duration: 350ms;
+  --default-transition-timing-function: var(--ease-smooth);
+}
+
+/* Soft monochrome light and shadow shapes behind the glass panels, like a studio backdrop. */
+body {
+  color: var(--foreground);
+  background-color: var(--background);
+  background-image:
+    radial-gradient(40% 50% at 10% 5%, #ececec 0%, transparent 70%),
+    radial-gradient(35% 45% at 70% 60%, #e8e8e8 0%, transparent 70%),
+    radial-gradient(30% 40% at 30% 90%, #c2c2c2 0%, transparent 70%);
+  background-attachment: fixed;
+}
+
+/* Floating frosted-glass card (usability review, 18 Dec): see-through white over a strong blur, so the shapes behind
+   melt into one soft glow and every card keeps the same shade; still clearly lighter than the grey page. */
+@utility panel {
+  /* Glassy: see-through over a strong blur, a bright glass edge and a soft inner shine at the top; opaque enough to
+     stand out from the (darker) grey page. */
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.82) 0%, rgb(255 255 255 / 0.7) 55%, rgb(255 255 255 / 0.62) 100%);
+  backdrop-filter: blur(48px) saturate(190%);
+  border: 1px solid rgb(255 255 255 / 0.8);
+  border-radius: 1.75rem;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 1),
+    inset 0 18px 30px -24px rgb(255 255 255 / 0.9),
+    0 0 0 1px rgb(0 0 0 / 0.04),
+    0 1px 2px rgb(0 0 0 / 0.05),
+    0 20px 48px -20px rgb(0 0 0 / 0.25);
+}
+
+/* Backdrop objects: a lit white sphere and a lit capsule, each with a long soft shadow. */
+.glass-sphere {
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #f3f3f3 20%, #d2d2d2 55%, #9a9a9a 100%);
+  box-shadow: 0 60px 120px -30px rgb(0 0 0 / 0.35);
+}
+
+.glass-capsule {
+  background: linear-gradient(160deg, #ffffff 0%, #e2e2e2 45%, #a8a8a8 100%);
+  box-shadow: 0 50px 100px -30px rgb(0 0 0 / 0.3);
+}
+
+/* The black counterpart, used for the one or two cards that need focus. */
+@utility panel-dark {
+  background: rgb(10 10 10 / 0.9);
+  backdrop-filter: blur(24px);
+  color: #ffffff;
+  border-radius: 1.75rem;
+  box-shadow: 0 16px 40px -18px rgb(0 0 0 / 0.5);
+}
+
+/* Small frosted surfaces: pills, inputs, the bell. */
+@utility glass {
+  background: rgb(255 255 255 / 0.78);
+  backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9);
+  /* A light grey edge, so pills and boxes still show inside the white cards (usability review, 18 Dec). */
+  border: 1px solid rgb(0 0 0 / 0.1);
+}
+
+/* Hover for rows, pills and small buttons (usability review, 18 Dec): pure white like the cards, with a thin edge and a
+   small shadow so it shows even on a white card. Mouse only, so a tap on a phone never leaves it stuck. */
+@utility hover-white {
+  @media (hover: hover) {
+    &:hover {
+      background-color: #ffffff;
+      box-shadow:
+        0 0 0 1px rgb(0 0 0 / 0.08),
+        0 6px 16px -8px rgb(0 0 0 / 0.25);
+    }
+  }
+}
+
+/* Every table's rows (usability review, 18 Dec): on hover the whole row turns white with rounded ends and a soft
+   shadow, clickable or not: the same white hover as the rest of the app (hover-white).
+   A table row can't round its corners, so its first and last cells do. */
+@utility table-hover {
+  & tbody tr > td {
+    transition: background-color 0.25s var(--ease-smooth);
+  }
+  & tbody tr > td:first-child {
+    border-top-left-radius: 1rem;
+    border-bottom-left-radius: 1rem;
+  }
+  & tbody tr > td:last-child {
+    border-top-right-radius: 1rem;
+    border-bottom-right-radius: 1rem;
+  }
+  @media (hover: hover) {
+    & tbody tr:hover > td {
+      background-color: #ffffff;
+    }
+    & tbody tr:hover {
+      filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.12));
+    }
+  }
+}
+
+/* Sidebar scrolling (usability review, 18 Dec): stays inside the sidebar (never scrolls the page), shows its thin
+   scrollbar only while the mouse is over it, and on a laptop fades items out at the top and bottom edge instead of
+   cutting them off. The wheel's glide comes from Lenis (useSmoothScroll). */
+@utility sidebar-scroll {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  &:hover {
+    scrollbar-color: #bdbdbd transparent;
+  }
+  @media (min-width: 768px) {
+    mask-image: linear-gradient(to bottom, transparent 0, black 12px, black calc(100% - 12px), transparent 100%);
+  }
+}
+
+/* A small swing for the bell icon on hover. */
+@keyframes ring {
+  20% { rotate: 14deg; }
+  40% { rotate: -12deg; }
+  60% { rotate: 8deg; }
+  80% { rotate: -4deg; }
+}
+
+/* Cards: rise slightly with a deeper shadow on hover. Uses `translate`, so it never fights entrance animations. */
+@utility lift {
+  transition:
+    translate 0.45s var(--ease-smooth),
+    box-shadow 0.45s var(--ease-smooth),
+    background-color 0.45s var(--ease-smooth);
+  /* Mouse only, so a tap on a phone never leaves a card stuck "lifted". */
+  @media (hover: hover) {
+    &:hover {
+      translate: 0 -3px;
+      box-shadow:
+        0 1px 2px rgb(0 0 0 / 0.04),
+        0 24px 48px -20px rgb(0 0 0 / 0.25);
+    }
+  }
+  /* Touch screens: a gentle press instead. */
+  @media (hover: none) {
+    &:active {
+      scale: 0.985;
+    }
+  }
+}
+
+/* Buttons and pills: grow a touch on hover, press down on click. */
+@utility press {
+  transition:
+    scale 0.3s var(--ease-smooth),
+    background-color 0.35s var(--ease-smooth),
+    color 0.35s var(--ease-smooth),
+    box-shadow 0.35s var(--ease-smooth),
+    border-color 0.35s var(--ease-smooth);
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      scale: 1.04;
+    }
+  }
+  &:active:not(:disabled) {
+    scale: 0.96;
+  }
+}
+
+/*
+ * Text hover (CRM screens only): every heading, paragraph and value nudges right and darkens.
+ * Mouse only; on phones, text reacts while it is being pressed.
+ */
+.app-shell main :is(h1, h2, h3, p, dt, dd, th, figcaption span) {
+  transition:
+    translate 0.4s var(--ease-smooth),
+    color 0.4s var(--ease-smooth),
+    letter-spacing 0.5s var(--ease-smooth);
+}
+
+@media (hover: hover) {
+  .app-shell main :is(h2, h3, p, dt, dd, th, figcaption span):hover {
+    translate: 3px 0;
+  }
+  .app-shell main h1:hover {
+    letter-spacing: -0.04em;
+  }
+  /* Grey text darkens on hover, but never a button or anything on black: a black button's own classes hold
+     "disabled:text-neutral-400", and black text on it went invisible (usability review 18 Dec). */
+  .app-shell main [class*="text-neutral-"]:not(button, [class*="bg-black"], [class*="text-white"]):hover {
+    color: var(--foreground);
+  }
+  .app-shell main .panel-dark [class*="text-neutral-"]:hover {
+    color: #ffffff;
+  }
+}
+
+@media (hover: none) {
+  .app-shell main :is(h2, h3, p, dt, dd):active {
+    translate: 3px 0;
+  }
+}
+
+/* A clear black ring for keyboard users, never for mouse clicks. Text boxes keep only their own black edge
+   (browsers count a clicked text box as focus-visible too, which drew a second line around it). */
+:focus-visible:not(textarea, input:not([type="checkbox"], [type="radio"])) {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+}
+
+/* Soft fade-up when content appears. Set --enter-index on siblings to stagger them. */
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@utility animate-enter {
+  animation: enter 0.7s var(--ease-smooth) both;
+  animation-delay: calc(var(--enter-index, 0) * 60ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-enter {
+    animation: none;
+  }
+  .lift:hover,
+  .lift:active,
+  .press:hover,
+  .press:active,
+  .app-shell main :is(h1, h2, h3, p, dt, dd, th, figcaption span):is(:hover, :active) {
+    translate: none;
+    scale: none;
+  }
+}
+
+/* Thin, quiet scrollbars for the pipeline board. */
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #d4d4d4 transparent;
+}
+
+/* Real data can hold long words with no spaces (emails, web addresses, reference numbers): break them instead of
+   letting them run out of their box or make the page wider than the screen. */
+@layer base {
+  body {
+    overflow-wrap: anywhere;
+  }
+  /* Number fields without the up/down arrows: the number is typed. */
+  input[type="number"] {
+    appearance: textfield;
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+  }
+}
+
+/* Search boxes (usability review, 18 Dec): every placeholder in the tabs' type, semibold, slightly spaced, dark grey.
+   Kept outside the layers so it wins over each box's own placeholder colour. */
+input[type="search"]::placeholder,
+input[role="combobox"]::placeholder {
+  color: #525252;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+}
+
+/* Edge draws its own eye (and clear ×) in password boxes, next to ours: hide Edge's, so only one shows (21 Dec). */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
