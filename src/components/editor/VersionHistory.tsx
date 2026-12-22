@@ -1,10 +1,9 @@
 "use client";
 
-import { RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { type Version, restoreVersion, useVersion, useVersions } from "@/lib/api/cms";
 import { type Column, DataTable } from "@/components/DataTable";
-import { StatusPill } from "@/components/ui";
+import { Button, StatusPill } from "@/components/ui";
 import { labelOf } from "@/components/editor/fieldRules";
 
 /** An action that can't be taken back in one click: what it does, and its button. */
@@ -77,35 +76,21 @@ export function VersionHistory({ collection, docKey, draft, live, onConfirm }: {
   return (
     <div className="space-y-4">
       {draft && live && (
-        <button type="button" onClick={() => setIsComparing((open) => !open)} aria-expanded={isComparing} className="press flex h-9 items-center rounded-full border border-neutral-300 bg-white/70 px-4 text-sm font-medium hover:border-black">
-          {isComparing ? "Hide comparison" : "Compare the draft with the live version"}
-        </button>
+        <Button variant="secondary" onClick={() => setIsComparing((open) => !open)} aria-expanded={isComparing}>
+          {isComparing ? "Hide Comparison" : "Compare The Draft With The Live Version"}
+        </Button>
       )}
       {isComparing && draft && live && <Comparison older={live} newer={draft} />}
       <ul className="divide-y divide-dashed divide-neutral-200">
         {versions.map((version) => (
-          <li key={`${version.number}-${version.status}`} className="py-3 text-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>
-                <span className="font-medium">Version {version.number}</span> <StatusPill status={version.status} />
-              </span>
-              <span className="flex flex-wrap gap-1">
-                {current && version.number !== current.number && (
-                  <button type="button" aria-expanded={opened === version.number} onClick={() => setOpened((open) => (open === version.number ? null : version.number))} className="press flex h-8 items-center rounded-full px-3 text-xs font-medium hover-white">
-                    {opened === version.number ? "Hide changes" : "See what changed"}
-                  </button>
-                )}
-                {version.status !== "draft" && (
-                  <button onClick={() => restore(version.number)} className="press flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium hover-white">
-                    <RotateCcw className="size-3.5" /> Restore into draft
-                  </button>
-                )}
-              </span>
-            </div>
-            {opened === version.number && current && (
-              <div className="pt-3">
-                <EarlierVersion collection={collection} docKey={docKey} number={version.number} current={current} />
-              </div>
+          <li key={`${version.number}-${version.status}`} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+            <span>
+              <span className="font-medium">Version {version.number}</span> <StatusPill status={version.status} />
+            </span>
+            {version.status !== "draft" && (
+              <Button variant="secondary" onClick={() => restore(version.number)}>
+                Restore Into Draft
+              </Button>
             )}
           </li>
         ))}

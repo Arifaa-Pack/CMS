@@ -1,5 +1,7 @@
 import { GlassBackdrop } from "@/components/GlassBackdrop";
+import { NavigationSpinner } from "@/components/PageSpinner";
 import { Sidebar, TopBar } from "@/components/Shell";
+import { Suspense } from "react";
 import { CmsOnly, SessionProvider } from "@/store/session";
 
 /** The CMS screens: glass backdrop, the content menu and the top bar around every page. */
@@ -16,6 +18,10 @@ export default function CmsLayout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </CmsOnly>
+      {/* Reads the URL, so it waits inside Suspense (item pages are made at runtime). */}
+      <Suspense fallback={null}>
+        <NavigationSpinner />
+      </Suspense>
     </SessionProvider>
   );
 }

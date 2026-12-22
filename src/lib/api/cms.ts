@@ -7,6 +7,7 @@
 import { showToast } from "@/components/Toaster";
 import { ApiError, api, unwrap, type Schemas } from "./client";
 import { revalidate, useApi } from "./use-api";
+import { titleCase } from "@/lib/format";
 
 export type CollectionInfo = Schemas["CollectionInfo"];
 export type DocumentSummary = Schemas["DocumentSummary"];
@@ -71,7 +72,8 @@ function messageOf(error: unknown): string {
 
 // ---------- Reads ----------
 
-export const useCollections = () => useApi(COLLECTIONS, async () => unwrap(await api.GET("/v1/cms/collections")));
+/** The content types; their names shown with a capital on every word. */
+export const useCollections = () => useApi(COLLECTIONS, async () => unwrap(await api.GET("/v1/cms/collections")).map((collection) => ({ ...collection, title: titleCase(collection.title) })));
 export const useDocuments = (collection: string | null) =>
   useApi(collection ? docsKey(collection) : null, async () => unwrap(await api.GET("/v1/cms/collections/{collection}", { params: { path: { collection: collection! } } })));
 /** Overview: every content type's list in one read, each item with its type (search, waiting, recent changes). */

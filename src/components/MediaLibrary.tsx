@@ -1,10 +1,9 @@
 "use client";
 
-import { RotateCcw, SearchX, Upload } from "lucide-react";
+import { SearchX, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { canRestore } from "@/config/roles";
-import Link from "next/link";
-import { MEDIA_ACCEPT, type MediaItem, authorLabel, deleteMedia, renameMedia, restoreMedia, saveAlt, uploadMedia, useDeletedMedia, useMedia, useMediaUsage } from "@/lib/api/cms";
+import { MEDIA_ACCEPT, type MediaItem, deleteMedia, restoreMedia, saveAlt, uploadMedia, useMedia } from "@/lib/api/cms";
 import { useSession } from "@/store/session";
 import { TextInput } from "@/components/forms";
 import { MediaThumb, VideoPlayer } from "@/components/editor/MediaField";
@@ -15,7 +14,7 @@ import { PAGE_SIZE, Pagination, usePaging } from "@/components/Pagination";
 import { useStoredState } from "@/hooks/useRemembered";
 
 const KINDS = [
-  { value: "all", label: "All files" },
+  { value: "all", label: "All Files" },
   { value: "image", label: "Images" },
   { value: "video", label: "Videos" },
   { value: "application", label: "PDFs and files" },
@@ -42,28 +41,6 @@ function typeLabel(contentType: string): string {
 
 const sizeOf = (bytes: number) => (bytes >= 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
-const STATUS_WORDS = { draft: "draft", published: "live", changed: "live, with changes" } as const;
-
-/** #355 (19 Dec): the documents that use this file (draft or live) and where, so nobody deletes a photo blind. */
-function MediaUsage({ assetId }: { assetId: string }) {
-  const { data: uses, error } = useMediaUsage(assetId);
-  if (error && !uses) return <p className="text-xs text-neutral-500">Couldn’t load where it’s used.</p>;
-  if (!uses) return <p className="text-xs text-neutral-400">Looking…</p>;
-  if (uses.length === 0) return <p className="text-xs text-neutral-500">Not used on any page.</p>;
-  return (
-    <ul className="space-y-1 text-xs">
-      {uses.map((use) => (
-        <li key={`${use.collection}:${use.key}`}>
-          <Link href={`/content/${use.collection}/${encodeURIComponent(use.key)}`} className="font-medium underline">
-            {use.title}
-          </Link>
-          <span className="text-neutral-500"> · {use.collection} · {STATUS_WORDS[use.status]}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /** One file: preview, details and its alt text per language (what the picture shows, for screen readers and search). */
 function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number; onDeleted: (item: MediaItem) => void }) {
   const [altEn, setAltEn] = useState(item.alt.en ?? "");
@@ -72,9 +49,6 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
   const [altAr, setAltAr] = useState(item.alt.ar ?? "");
   // The alt text form opens on click, so the cards stay short.
   const [isAltOpen, setIsAltOpen] = useState(false);
-  const [isUsageOpen, setIsUsageOpen] = useState(false);
-  const [newName, setNewName] = useState<string | null>(null);
-  const nameProblem = newName !== null && /[/\\]/.test(newName) ? "No / or \\ in a file name" : null;
   const isChanged = altEn !== (item.alt.en ?? "") || altAr !== (item.alt.ar ?? "");
   return (
     <li className="animate-enter lift panel space-y-3 p-4" style={enterDelay(index)}>
@@ -85,7 +59,7 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
             {item.filename}
           </p>
           <p>{typeLabel(item.content_type)}</p>
-          {item.content_type.startsWith("image/") && !item.alt.en && <p className="mt-0.5 text-xs font-medium text-black">No alt text</p>}
+          {item.content_type.startsWith("image/") && !item.alt.en && <p className="mt-0.5 text-xs font-medium text-black">No Alt Text</p>}
           <p>
             {sizeOf(item.size_bytes)}
             {item.width && item.height && ` · ${item.width}×${item.height}`}
@@ -98,8 +72,8 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
       <VideoPlayer item={item} />
       {isAltOpen ? (
         <div className="space-y-3">
-          <TextInput label="Alt text (English)" autoFocus value={altEn} onChange={(event) => setAltEn(event.target.value)} />
-          <TextInput label="Alt text (Arabic)" dir="rtl" value={altAr} onChange={(event) => setAltAr(event.target.value)} />
+          <TextInput label="Alt Text (English)" autoFocus value={altEn} onChange={(event) => setAltEn(event.target.value)} />
+          <TextInput label="Alt Text (Arabic)" dir="rtl" value={altAr} onChange={(event) => setAltAr(event.target.value)} />
           <div className="flex flex-wrap gap-2">
             <Button disabled={!isChanged} onClick={() => void saveAlt(item, Object.fromEntries(Object.entries({ en: altEn.trim(), ar: altAr.trim() }).filter(([, text]) => text))).then((saved) => saved && setIsAltOpen(false))}>
               Save
@@ -110,41 +84,18 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
           </div>
         </div>
       ) : (
-        <button type="button" onClick={() => setIsAltOpen(true)} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
-          Alt text
-        </button>
+        <Button variant="secondary" className="mr-2" onClick={() => setIsAltOpen(true)}>
+          Alt Text
+        </Button>
       )}
-      {newName === null ? (
-        <button type="button" onClick={() => setNewName(item.filename)} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
-          Rename…
-        </button>
-      ) : (
-        <div className="space-y-3">
-          <TextInput label="File name" autoFocus value={newName} maxLength={255} onChange={(event) => setNewName(event.target.value)} />
-          {nameProblem && <p className="px-1 text-xs font-medium">{nameProblem}</p>}
-          <div className="flex flex-wrap gap-2">
-            <Button disabled={!newName.trim() || newName.trim() === item.filename || Boolean(nameProblem)} onClick={() => void renameMedia(item, newName).then((saved) => saved && setNewName(null))}>
-              Save
-            </Button>
-            <Button variant="secondary" onClick={() => setNewName(null)}>
-              Cancel
-            </Button>
-          </div>
-        </div>
-      )}
-      <button type="button" aria-expanded={isUsageOpen} onClick={() => setIsUsageOpen((open) => !open)} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
-        Where it’s used
-      </button>
-      {isUsageOpen && <MediaUsage assetId={item.id} />}
       {deleteReason === null ? (
-        <button type="button" onClick={() => setDeleteReason("")} className="press rounded-full px-3 py-1.5 text-xs font-medium text-neutral-500 hover-white hover:text-black">
+        <Button variant="secondary" onClick={() => setDeleteReason("")}>
           Delete
-        </button>
+        </Button>
       ) : (
         <div className="space-y-3">
           <p className={CAPS_LABEL}>Delete this file?</p>
           <p className="text-xs text-neutral-500">Pages that use it keep it. The manager or the MD can restore it.</p>
-          <MediaUsage assetId={item.id} />
           <TextInput label="Reason" autoFocus value={deleteReason} onChange={(event) => setDeleteReason(event.target.value)} maxLength={500} />
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => void deleteMedia(item, deleteReason).then((deleted) => deleted && onDeleted(item))}>Delete</Button>
@@ -175,11 +126,8 @@ export function MediaLibrary() {
   const shown = sortBy === "SIZE" ? [...filtered].sort((a, b) => b.size_bytes - a.size_bytes) : sortBy === "NAME" ? [...filtered].sort((a, b) => a.filename.localeCompare(b.filename)) : filtered;
   const paging = usePaging(shown, PAGE_SIZE, "cms:media");
   const { role } = useSession();
-  // #355 (19 Dec): the manager and the MD see every deleted file from the API; anyone else sees the ones they
-  // deleted on this page (they can't restore).
+  // The API has no list of deleted files, so the ones deleted here stay restorable until the page is left.
   const [recentlyDeleted, setRecentlyDeleted] = useState<MediaItem[]>([]);
-  const { data: deletedFiles } = useDeletedMedia(canRestore(role));
-  const [isDeletedOpen, setIsDeletedOpen] = useState(false);
   const restore = (item: MediaItem) => void restoreMedia(item).then((restored) => restored && setRecentlyDeleted((current) => current.filter((entry) => entry.id !== item.id)));
 
   const upload = async (files: FileList | null) => {
@@ -202,14 +150,14 @@ export function MediaLibrary() {
       {isDragging && (
         <div className="pointer-events-none fixed inset-4 z-50 grid place-items-center rounded-[1.75rem] border-2 border-dashed border-black bg-white/80 backdrop-blur">
           <p className="flex items-center gap-2 text-lg font-medium">
-            <Upload className="size-5" /> Drop to upload
+            <Upload className="size-5" /> Drop To Upload
           </p>
         </div>
       )}
-      <PageHeader title="Media library" subtitle="Photos, videos and files for the website.">
+      <PageHeader title="Media Library" subtitle="Photos, videos and files for the website.">
         <input ref={fileInput} type="file" accept={MEDIA_ACCEPT} multiple hidden onChange={(event) => void upload(event.target.files)} />
         <Button disabled={Boolean(uploading)} onClick={() => fileInput.current?.click()}>
-          <Upload className="size-4" /> {uploading ? "Uploading" : "Upload"}
+          {uploading ? "Uploading" : "Upload"}
         </Button>
       </PageHeader>
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -228,7 +176,7 @@ export function MediaLibrary() {
           onClick={() => setIsMissingAltOnly(!isMissingAltOnly)}
           className={`press h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm transition-colors ${isMissingAltOnly ? "bg-black text-white" : "glass text-neutral-600 hover-white"}`}
         >
-          Missing alt text
+          Missing Alt Text
         </button>
       </div>
       {uploading && (
@@ -242,43 +190,17 @@ export function MediaLibrary() {
           </div>
         </div>
       )}
-      {canRestore(role) && deletedFiles && deletedFiles.length > 0 && (
+      {recentlyDeleted.length > 0 && (
         <section className="animate-enter panel mb-4 space-y-2 p-4">
-          <button type="button" aria-expanded={isDeletedOpen} onClick={() => setIsDeletedOpen((open) => !open)} className={`press flex w-full items-center justify-between text-left ${CAPS_LABEL}`}>
-            Deleted files ({deletedFiles.length})
-            <span className="text-xs font-medium tracking-normal normal-case">{isDeletedOpen ? "Hide" : "Show"}</span>
-          </button>
-          {isDeletedOpen && (
-            <ul className="divide-y divide-dashed divide-neutral-200">
-              {deletedFiles.map((item) => (
-                <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                  <span className="min-w-0">
-                    <span className="block truncate">{item.filename}</span>
-                    <span className="block text-xs text-neutral-500">
-                      Deleted {new Date(item.deleted_at).toLocaleDateString()} by {authorLabel(item.deleted_by, item.deleted_by_name)}
-                      {item.delete_reason ? ` · ${item.delete_reason}` : ""}
-                    </span>
-                  </span>
-                  <Button variant="secondary" className="h-8 px-3 text-xs" onClick={() => restore(item)}>
-                    <RotateCcw className="size-3.5" /> Restore
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
-      {!canRestore(role) && recentlyDeleted.length > 0 && (
-        <section className="animate-enter panel mb-4 space-y-2 p-4">
-          <p className={CAPS_LABEL}>Deleted just now</p>
+          <p className={CAPS_LABEL}>Deleted Just Now</p>
           {!canRestore(role) && <p className="text-xs text-neutral-500">The manager or the MD can restore these.</p>}
           <ul className="divide-y divide-dashed divide-neutral-200">
             {recentlyDeleted.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                 <span className="min-w-0 truncate">{item.filename}</span>
                 {canRestore(role) && (
-                  <Button variant="secondary" className="h-8 px-3 text-xs" onClick={() => restore(item)}>
-                    <RotateCcw className="size-3.5" /> Restore
+                  <Button variant="secondary" onClick={() => restore(item)}>
+                    Restore
                   </Button>
                 )}
               </li>

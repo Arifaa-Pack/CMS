@@ -1,16 +1,16 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { type CollectionInfo, type DocumentSummary, collectionHref, useAllDocuments, useCollections, useContentSearch } from "@/lib/api/cms";
+import { useRouter, useSearchParams } from "next/navigation";
+import { type CollectionInfo, type DocumentSummary, collectionHref, useAllDocuments, useCollections } from "@/lib/api/cms";
 import { formatWhen } from "@/lib/format";
 import { useSession } from "@/store/session";
 import { useStoredState } from "@/hooks/useRemembered";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
-import { CAPS_LABEL, ErrorState, LoadingState, PageHeader, StatusPill, enterDelay } from "@/components/ui";
+import { ErrorState, LoadingState, PageHeader, StatusPill, enterDelay } from "@/components/ui";
+import { PageTitle } from "@/components/PageTitle";
 
 type Item = DocumentSummary & { collection: CollectionInfo };
 
@@ -35,56 +35,37 @@ function TitleCard({ href, title, index }: { href: string; title: string; index:
   );
 }
 
-/** A section heading with a Type filter on the right; the chosen type is kept in this tab under `storeKey`. */
-function useTypeFilter(storeKey: string, items: Item[], collections: CollectionInfo[]) {
-  const [type, setType] = useStoredState(storeKey, "", "session");
+/** The overview's two lists, each on its own page (/?list=…) opened from its card. */
+const LISTS = [
+  { id: "waiting", title: "Waiting To Publish", empty: "Everything is published" },
+  { id: "recent", title: "Recent Changes", empty: "Nothing changed yet" },
+] as const;
+type ListId = (typeof LISTS)[number]["id"];
+
+/** One list as the CRM's tables: a Type filter, and rows that scroll under fixed headings. */
+function ItemTable({ items, collections, listId, emptyText }: { items: Item[]; collections: CollectionInfo[]; listId: ListId; emptyText: string }) {
+  const router = useRouter();
+  const [type, setType] = useStoredState(`cms:overview:${listId}-type`, "", "session");
   const types = collections.filter((collection) => items.some((item) => item.collection.name === collection.name));
   // A type with nothing in the list any more shows everything.
   const activeType = types.some((collection) => collection.name === type) ? type : "";
-  const heading = (title: string) => (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
-      <h2 className={CAPS_LABEL}>{title}</h2>
-      <Dropdown label="Type" value={activeType} options={[{ value: "", label: "All types" }, ...types.map((collection) => ({ value: collection.name, label: collection.title }))]} onChange={setType} className={`${FILTER} ${activeType ? "text-black" : "text-neutral-600"}`} />
-    </div>
-  );
-  return { heading, shown: items.filter((item) => !activeType || item.collection.name === activeType) };
-}
-
-/** What still waits to be published, as cards like the content types above (team review, 19 Dec); a click opens it. */
-function WaitingCards({ items, collections }: { items: Item[]; collections: CollectionInfo[] }) {
-  const { heading, shown } = useTypeFilter("cms:overview:waiting-type", items.filter((item) => item.status !== "published"), collections);
+  // Kept in this tab, as on the content lists.
+  const [search, setSearch] = useStoredState(`cms:overview:${listId}-search`, "", "session");
+  const needle = search.trim().toLowerCase();
   return (
-    <section className="mb-6">
-      {heading("Waiting to publish")}
-      {shown.length ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {shown.map((item, index) => (
-            <TitleCard key={`${item.collection.name}-${item.key}`} href={hrefOf(item)} title={item.title} index={index} />
-          ))}
-        </div>
-      ) : (
-        <p className="px-1 text-sm text-neutral-500">Everything is published</p>
-      )}
-    </section>
-  );
-}
-
-/** The latest changes, as the CRM's tables: a type filter, and rows that scroll under fixed headings. */
-function RecentTable({ items, collections }: { items: Item[]; collections: CollectionInfo[] }) {
-  const router = useRouter();
-  const recent = [...items].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, RECENT_COUNT);
-  const { heading, shown } = useTypeFilter("cms:overview:recent-type", recent, collections);
-  return (
-    <section className="mb-4">
-      {heading("Recent changes")}
+    <section className="animate-enter mb-4">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <SearchBox value={search} onChange={setSearch} placeholder="Search" />
+        <Dropdown label="Type" value={activeType} options={[{ value: "", label: "All Types" }, ...types.map((collection) => ({ value: collection.name, label: collection.title }))]} onChange={setType} className={`${FILTER} ${activeType ? "text-black" : "text-neutral-600"}`} />
+      </div>
       <DataTable
-        rows={shown}
+        rows={items.filter((item) => (!activeType || item.collection.name === activeType) && (!needle || `${item.title} ${item.key}`.toLowerCase().includes(needle)))}
         columns={COLUMNS}
         rowKey={(item) => `${item.collection.name}-${item.key}`}
         onRowClick={(item) => router.push(hrefOf(item))}
         pageSize={Infinity}
         minWidth={560}
-        emptyText="Nothing changed yet"
+        emptyText={needle || activeType ? "Nothing matches" : emptyText}
         mobileCard={(item) => (
           <span className="flex items-center justify-between gap-3">
             <span className="min-w-0">
@@ -101,74 +82,46 @@ function RecentTable({ items, collections }: { items: Item[]; collections: Colle
   );
 }
 
-/** #355 (19 Dec): one search over every content type, key and text (draft, else live; English or Arabic), at most 50. */
-function ContentSearch({ collections }: { collections: CollectionInfo[] }) {
-  const [text, setText] = useState("");
-  // Asks the backend once the typing pauses, not on every key.
-  const [words, setWords] = useState("");
-  useEffect(() => {
-    const timer = setTimeout(() => setWords(text), 300);
-    return () => clearTimeout(timer);
-  }, [text]);
-  const { data: hits, error } = useContentSearch(words);
-  const titleOf = (name: string) => collections.find((collection) => collection.name === name)?.title ?? name;
-  const isShort = words.trim().length > 0 && words.trim().length < 2;
+const rowsOf = (listId: ListId, items: Item[]) => (listId === "waiting" ? items.filter((item) => item.status !== "published") : [...items].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, RECENT_COUNT));
+
+/** Waiting to publish or Recent changes on a page of its own (team review, 19 Dec), opened from its card. */
+function ListPage({ list, items, collections }: { list: (typeof LISTS)[number]; items?: Item[]; collections: CollectionInfo[] }) {
   return (
-    <section className="mb-4 space-y-2">
-      <SearchBox value={text} onChange={setText} placeholder="Search all content" />
-      {isShort && <p className="px-2 text-xs text-neutral-500">Type at least 2 letters</p>}
-      {error && words.trim().length >= 2 && <p className="px-2 text-xs text-neutral-500">Search didn’t work: {error.message}</p>}
-      {hits && words.trim().length >= 2 && (
-        <div className="animate-enter panel p-2">
-          {hits.length === 0 ? (
-            <p className="p-3 text-sm text-neutral-500">Nothing matches “{words.trim()}”</p>
-          ) : (
-            <ul className="divide-y divide-dashed divide-neutral-200">
-              {hits.map((hit) => (
-                <li key={`${hit.collection}:${hit.key}`}>
-                  <Link href={`/content/${hit.collection}/${encodeURIComponent(hit.key)}`} className="flex items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-sm hover-white">
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium">{hit.title}</span>
-                      <span className="block truncate text-xs text-neutral-500">
-                        {titleOf(hit.collection)} · {hit.key}
-                      </span>
-                    </span>
-                    <StatusPill status={hit.status} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          {hits.length === 50 && <p className="px-3 pb-2 text-xs text-neutral-500">Showing the first 50: add a word to narrow it</p>}
-        </div>
-      )}
-    </section>
+    <>
+      <header className="animate-enter mb-4">
+        <Link href="/" className="group mb-3 inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-black">
+          <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-1" /> Overview
+        </Link>
+        <PageTitle>{list.title}</PageTitle>
+      </header>
+      {items ? <ItemTable items={rowsOf(list.id, items)} collections={collections} listId={list.id} emptyText={list.empty} /> : <LoadingState />}
+    </>
   );
 }
 
-/** The start page: every content type the backend offers, then what still waits to be published and the latest changes. */
+/** The start page: every content type the backend offers, then the two lists as cards (each opens its own page). */
 export function OverviewScreen() {
   const { user } = useSession();
   const { data: collections, error } = useCollections();
   const { data: items } = useAllDocuments(collections);
+  const listId = useSearchParams().get("list");
+  const openList = LISTS.find((list) => list.id === listId);
   if (error && !collections) return <ErrorState message={error.message} />;
   if (!collections) return <LoadingState />;
+  if (openList) return <ListPage list={openList} items={items} collections={collections} />;
   return (
     <>
-      <PageHeader title={user ? `Hello, ${user.full_name.split(" ")[0]}` : "Website content"} subtitle="Edit a draft, preview it, then publish." />
-      <ContentSearch collections={collections} />
+      <PageHeader title={user ? `Hello, ${user.full_name.split(" ")[0]}` : "Website Content"} subtitle="Edit a draft, preview it, then publish." />
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {collections.map((collection, index) => (
           <TitleCard key={collection.name} href={collectionHref(collection)} title={collection.title} index={index + 1} />
         ))}
       </div>
-      {/* Nothing shows until the lists have loaded. */}
-      {items && (
-        <>
-          <WaitingCards items={items} collections={collections} />
-          <RecentTable items={items} collections={collections} />
-        </>
-      )}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {LISTS.map((list, index) => (
+          <TitleCard key={list.id} href={`/?list=${list.id}`} title={list.title} index={index} />
+        ))}
+      </div>
     </>
   );
 }

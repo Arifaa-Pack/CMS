@@ -27,7 +27,7 @@ export function LinkInput({ label, value, onChange }: { label: string; value: st
     <span className="flex flex-wrap gap-2 sm:flex-nowrap">
       <input value={value} onChange={(event) => onChange(event.target.value)} aria-label={label} className={`${INPUT} min-w-0 flex-1`} />
       {options.length > 0 && (
-        <Dropdown label={`${label}: site page`} value="" searchable={options.length > 8} options={[{ value: "", label: "Site page" }, ...options.map((option) => ({ value: pagePath(option.value), label: option.label }))]} onChange={(path) => path && onChange(path)} className={`${INPUT} w-auto shrink-0 font-semibold`} />
+        <Dropdown label={`${label}: site page`} value="" searchable={options.length > 8} options={[{ value: "", label: "Site Page" }, ...options.map((option) => ({ value: pagePath(option.value), label: option.label }))]} onChange={(path) => path && onChange(path)} className={`${INPUT} w-auto shrink-0 font-semibold`} />
       )}
     </span>
   );
@@ -43,7 +43,7 @@ export function ReferenceSelect({ label, target, value, onChange }: { label: str
       label={label}
       value={current}
       searchable={options.length > 8}
-      options={[{ value: "", label: "Not set" }, ...(current && !isKnown ? [{ value: current, label: labelOf(current) }] : []), ...options]}
+      options={[{ value: "", label: "Not Set" }, ...(current && !isKnown ? [{ value: current, label: labelOf(current) }] : []), ...options]}
       onChange={(next) => onChange(next || undefined)}
       className={INPUT}
     />
