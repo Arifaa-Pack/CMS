@@ -54,7 +54,7 @@ export function PhoneDetails({ facts, actions }: PhoneDetailsContent) {
   return (
     <dl className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-x-3 gap-y-2.5 text-sm">
       {facts.map(([label, value], index) => (
-        <div key={label} className="contents">
+        <div key={`${label}-${index}`} className="contents">
           <dt className="text-xs text-neutral-500">{label}</dt>
           {/* The last value leaves the third column to the buttons; the others use the whole width. */}
           <dd className={`min-w-0 wrap-break-word ${actions && index === facts.length - 1 ? "" : "col-span-2"}`}>{value}</dd>
