@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Award, BadgeCheck, Building2, CircleHelp, Clapperboard, FileText, Image as ImageIcon, LayoutDashboard, LayoutGrid, LogOut, Menu, MessageSquareQuote, Package, Settings, Factory, Trash2, Users, X, type LucideIcon,
+  Award, BadgeCheck, Building2, CircleHelp, Clapperboard, FileText, Image as ImageIcon, LayoutDashboard, LayoutGrid, LogOut, MessageSquareQuote, Package, Settings, Factory, Trash2, Users, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -51,8 +51,11 @@ export function Sidebar() {
     document.querySelector('aside nav [aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [pathname, collections]);
   const isUnder = (base: string) => pathname === base || pathname.startsWith(`${base}/`);
-  // On a phone the bar names the page you are on; the full list opens from the Menu button.
-  const currentTitle = pathname === "/" ? "Overview" : pathname.startsWith("/media") ? "Media library" : pathname.startsWith("/deleted") ? "Deleted items" : (collections?.find((collection) => isUnder(`/content/${collection.name}`))?.title ?? "");
+  // On a phone the bar names the page you are on; the full list opens from the logo.
+  const currentCollection = collections?.find((collection) => isUnder(`/content/${collection.name}`));
+  const currentTitle = pathname === "/" ? "Overview" : pathname.startsWith("/media") ? "Media Library" : pathname.startsWith("/deleted") ? "Deleted Items" : (currentCollection ? (NAV_LABELS[currentCollection.name] ?? currentCollection.title) : "");
+  // A list page (not one item): the name beside the logo replaces the page's big title on a phone (globals.css).
+  const isListPage = !pathname.startsWith("/content/") || (currentCollection !== undefined && pathname === collectionHref(currentCollection));
 
   /** The links, as icons + names on a laptop, and with names in the phone menu (showLabel). */
   const links = (showLabel: boolean, onPick?: () => void) => (
@@ -70,16 +73,18 @@ export function Sidebar() {
 
   return (
     <aside className="panel relative z-50 flex items-center justify-between gap-3 px-3 py-2.5 md:sticky md:top-4 md:h-[calc(100vh-2rem)] md:w-60 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:p-4 md:pt-6">
-      <Link href="/" className="group flex shrink-0 items-center gap-3 md:items-end md:border-b md:border-neutral-200 md:px-3 md:pb-5">
+      <Link href="/" className="group hidden shrink-0 items-center gap-3 md:flex md:items-end md:border-b md:border-neutral-200 md:px-3 md:pb-5">
         <BrandMark size={40} className="transition-transform duration-500 group-hover:-rotate-6" />
-        <span className="hidden text-xl leading-none font-bold tracking-tight md:inline">Arifaa</span>
+        <span className="text-xl leading-none font-bold tracking-tight">Arifaa</span>
       </Link>
 
-      {/* Phone: the page you are on, and the Menu button. */}
-      <span className="min-w-0 flex-1 truncate text-sm font-medium md:hidden">{currentTitle}</span>
-      <button onClick={() => setMenuOpen((open) => !open)} aria-expanded={isMenuOpen} aria-label="Menu" className="press flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium hover-white md:hidden">
-        {isMenuOpen ? <X className="size-4" /> : <Menu className="size-4" />} Menu
+      {/* Phone: the logo opens the menu (as in the CRM), and the page you are on sits beside it. */}
+      <button onClick={() => setMenuOpen((open) => !open)} aria-expanded={isMenuOpen} aria-label={isMenuOpen ? "Close the menu" : "Open the menu"} className="press shrink-0 rounded-full md:hidden">
+        <BrandMark size={32} />
       </button>
+      <span data-page-named={isListPage && currentTitle ? "" : undefined} className={`min-w-0 flex-1 line-clamp-2 leading-tight font-semibold tracking-tight md:hidden ${currentTitle.length > 12 ? "text-base" : "text-lg"}`}>
+        {currentTitle}
+      </span>
       {isMenuOpen && (
         <nav className="panel scroll-thin animate-enter bg-white! absolute inset-x-0 top-full mt-2 flex max-h-[75vh] flex-col gap-1 overflow-y-auto p-2 md:hidden">
           {links(true, () => setMenuOpen(false))}
@@ -111,7 +116,7 @@ export function Sidebar() {
 export function TopBar() {
   const isDemo = useSyncExternalStore(subscribeDemoMode, isDemoMode, () => false);
   return (
-    <header className="flex items-center justify-between gap-2 px-1 pt-1 pb-4 md:px-4 md:pb-5">
+    <header id="top-bar" className="flex items-center justify-between gap-2 px-1 pt-1 pb-4 md:px-4 md:pb-5">
       <div id={PAGE_TITLE_SLOT} className="max-w-[70%] min-w-0 shrink-0" />
       {isDemo && <span className="shrink-0 whitespace-nowrap text-xs font-medium">Sample Content</span>}
     </header>

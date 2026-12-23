@@ -279,3 +279,14 @@ input::-ms-reveal,
 input::-ms-clear {
   display: none;
 }
+
+/* Phone: on a list page the name beside the logo is the page's title, so the big one (and its empty bar) hides. */
+@media (width < 48rem) {
+  body:has([data-page-named]) #page-title {
+    display: none;
+  }
+  body:has([data-page-named]) #top-bar {
+    padding-top: 0;
+    padding-bottom: 0.25rem;
+  }
+}
