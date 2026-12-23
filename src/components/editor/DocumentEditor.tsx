@@ -202,13 +202,15 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
     <>
       {isHome && (
         <>
-          <div className="mb-2 flex items-center gap-2 md:hidden">{extras}</div>
+          {/* Phone: with the language switch, Preview and Note get a row of their own; without it (a section is open) they
+              sit in the bar beside Publish, so the bar has no empty space (team, 23 Dec). */}
+          {!part && <div className="mb-2 flex items-center gap-2 md:hidden">{extras}</div>}
           {/* Solid backdrop so the page never shows through while it scrolls underneath. */}
           <div className="animate-enter panel sticky top-2 z-20 mb-5 flex flex-wrap items-center gap-2 rounded-full! p-2">
             {!part && <SegmentedControl options={LANGUAGES} value={lang} onChange={setLang} label="Language" />}
-            <span className="flex-1" />
+            <span className={`flex-1 ${part ? "max-md:hidden" : ""}`} />
             {isChanged && <span className="hidden text-xs font-medium text-neutral-500 md:inline">Unsaved Changes</span>}
-            <div className="hidden items-center gap-2 md:flex">{extras}</div>
+            <div className={`items-center gap-2 md:flex ${part ? "flex min-w-0 flex-1 md:flex-none" : "hidden"}`}>{extras}</div>
             <Button className="max-md:px-4" disabled={isBusy || missing.length > 0 || problems.length > 0 || (!isChanged && !doc?.draft)} onClick={() => void publish()}>
               Publish
             </Button>
@@ -312,16 +314,17 @@ export function DocumentEditor({ collection, docKey }: { collection: string; doc
   return (
     <>
       <header className="animate-enter mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
+        {/* Phone and tablet (team, 23 Dec): the arrow and the state on one line, no extra space. */}
+        <div className="max-lg:flex max-lg:items-center max-lg:gap-3">
           {backHref && (
             // Phone and tablet (team, 23 Dec): just the arrow; the name beside the logo already says where it goes.
-            <Link href={backHref} aria-label={`Back to ${backLabel}`} className="group mb-3 inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-black">
+            <Link href={backHref} aria-label={`Back to ${backLabel}`} className="group mb-3 inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-black max-lg:mb-0">
               <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-1 max-lg:size-5" /> <span className="max-lg:hidden">{backLabel}</span>
             </Link>
           )}
           <PageTitle>{title}</PageTitle>
           <p className="flex flex-wrap items-center gap-2 text-sm text-neutral-500">
-            {info.single ? SINGLE_LINES[collection] : isNew ? "New: not saved yet" : doc && <StatusPill status={statusOf(doc)} />}
+            {info.single ? <span className="max-lg:hidden">{SINGLE_LINES[collection]}</span> : isNew ? "New: not saved yet" : doc && <StatusPill status={statusOf(doc)} />}
             {/* Team review (19 Dec): the live page, from the website address in Site settings. */}
             {website.url && livePath && (
               <a href={`${website.url}${livePath}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-black underline-offset-4 hover:underline">

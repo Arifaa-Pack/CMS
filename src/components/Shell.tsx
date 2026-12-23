@@ -166,7 +166,7 @@ export function TopBar() {
   return (
     <header id="top-bar" className="flex items-center justify-between gap-2 px-1 pt-1 pb-4 md:px-4 md:pb-5">
       <div id={PAGE_TITLE_SLOT} className="max-w-[70%] min-w-0 shrink-0" />
-      {isDemo && <span className="shrink-0 whitespace-nowrap text-xs font-medium">Sample Content</span>}
+      {isDemo && <span className="shrink-0 whitespace-nowrap text-xs font-medium max-lg:hidden">Sample Content</span>}
     </header>
   );
 }

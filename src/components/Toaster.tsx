@@ -49,7 +49,8 @@ export function Toaster() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.96 }}
             transition={TOAST_SPRING}
-            className="rounded-full bg-black px-4 py-2.5 text-sm font-medium text-white shadow-lg"
+            // Phone and tablet (team, 23 Dec): a long message wraps in a rounded box inside the screen, not a stretched pill.
+            className="rounded-full bg-black px-4 py-2.5 text-sm font-medium text-white shadow-lg max-lg:mx-4 max-lg:max-w-[calc(100vw-2rem)] max-lg:rounded-2xl max-lg:py-3 max-lg:text-center max-lg:leading-snug"
           >
             {toast.message}
           </motion.p>

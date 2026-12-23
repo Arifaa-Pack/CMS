@@ -326,12 +326,17 @@ function List({ name, title, schema, value, english, ctx, onChange }: { name: st
 
   const controls = (index: number) => (
     <>
+      {/* Team (23 Dec): a plain list (phones, emails, words) has no up / down arrows, only Remove. */}
+      {!isPrimitive && (
+        <>
       <button type="button" disabled={index === 0} onClick={() => move(index, index - 1)} aria-label="Move up" className="press grid size-8 place-items-center rounded-full hover-white disabled:opacity-30">
         <ArrowUp className="size-3.5" />
       </button>
       <button type="button" disabled={index === count - 1} onClick={() => move(index, index + 1)} aria-label="Move down" className="press grid size-8 place-items-center rounded-full hover-white disabled:opacity-30">
         <ArrowDown className="size-3.5" />
       </button>
+        </>
+      )}
       <button type="button" onClick={() => onChange(items.filter((_, i) => i !== index))} aria-label="Remove" className="press grid size-8 place-items-center rounded-full hover-white">
         <Trash2 className="size-3.5" />
       </button>

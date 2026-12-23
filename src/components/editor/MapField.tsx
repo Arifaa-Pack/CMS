@@ -86,7 +86,7 @@ export function MapField({ title, isWordLists, value, onChange }: { title: strin
         );
       })}
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <input value={newKey} onChange={(event) => setNewKey(event.target.value)} onKeyDown={(event) => event.key === "Enter" && (event.preventDefault(), add())} aria-label={`New ${title} name`} className={`${INPUT} max-w-64`} />
+        <input value={newKey} onChange={(event) => setNewKey(event.target.value)} onKeyDown={(event) => event.key === "Enter" && (event.preventDefault(), add())} aria-label={`New ${title} name`} placeholder="New setting name" className={`${INPUT} max-w-64`} />
         <Button variant="secondary" onClick={add} disabled={!newKey.trim()}>
           Add
         </Button>
