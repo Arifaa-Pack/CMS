@@ -97,7 +97,7 @@ function ItemTable({ items, collections, listId, emptyText }: { items: Item[]; c
         columns={COLUMNS}
         rowKey={(item) => `${item.collection.name}-${item.key}`}
         onRowClick={(item) => router.push(hrefOf(item))}
-        pageSize={Infinity}
+        // 20 a page, like every other list (Waiting To Publish can grow long with real content).
         minWidth={560}
         emptyText={needle || activeType ? "Nothing matches" : emptyText}
         mobileCard={itemCard}
