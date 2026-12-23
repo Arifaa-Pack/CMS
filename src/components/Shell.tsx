@@ -68,7 +68,7 @@ function GlobalSearchButton({ className }: { className: string }) {
       onClick={openCommandPalette}
       aria-label="Global search: pages, content, fields and media"
       title="Search pages, content, fields and media (Ctrl+K)"
-      className={`group press glass h-11 shrink-0 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 text-sm shadow-sm hover-white max-lg:size-11 max-lg:justify-center max-lg:p-0 lg:w-72 ${className}`}
+      className={`group press h-11 shrink-0 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 text-sm lg:glass lg:shadow-sm lg:hover-white max-lg:size-11 max-lg:justify-center max-lg:p-0 lg:w-72 ${className}`}
     >
       <span className="grid size-8 place-items-center rounded-full bg-black text-white transition-transform duration-500 group-hover:rotate-90">
         <Search className="size-3.5" />
