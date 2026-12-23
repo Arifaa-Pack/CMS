@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { type JsonSchema, resolve, typeOf } from "@/components/editor/SchemaForm";
+import { type JsonSchema, isMedia, resolve, typeOf } from "@/components/editor/SchemaForm";
 import { MAIN_PART, partQuery, partsOf } from "@/components/editor/EditorParts";
 import { isAdvanced, labelOf } from "@/components/editor/fieldRules";
 import { shortTitleOf } from "@/components/Shell";
@@ -45,6 +45,11 @@ function pageResults(canSeeDeleted: boolean): SearchResult[] {
   return pages.map((page) => ({ ...page, key: `page:${page.href}`, trailing: "Page" }));
 }
 
+/** A group's fields (or a list's item fields) at every level, as in the CRM (23 Dec): a field inside a group inside a
+ * section is found too, with its whole place ("Site Settings · Contact · Address · City"), also by its groups' names
+ * with its own ("button label"). */
+const MAX_DEPTH = 4;
+
 /** Every field of a content type, from its schema: a part's name and the fields inside it. For a type with one item
  * (Site settings) the result opens that part; for a list type it opens the list (each item has the field). */
 function fieldResults(collection: CollectionInfo, canSeeAdvanced: boolean): SearchResult[] {
@@ -56,13 +61,19 @@ function fieldResults(collection: CollectionInfo, canSeeAdvanced: boolean): Sear
     const href = collection.single ? `${base}${partQuery(part.id)}` : base;
     const where = collection.single ? typeTitle : `${typeTitle} · each item`;
     if (part.id !== MAIN_PART) results.push({ key: `part:${collection.name}:${part.id}`, title: part.title, subtitle: where, trailing: "Section", href, words: part.id });
-    const holder = part.kind === "list" ? resolve(part.schema.items, root) : part.schema;
-    for (const [name, raw] of Object.entries(holder.properties ?? {})) {
-      const node = resolve(raw, root);
-      if (!canSeeAdvanced && isAdvanced(name, node, collection.name)) continue;
-      const inPart = part.id === MAIN_PART ? where : `${where} · ${part.title}`;
-      results.push({ key: `field:${collection.name}:${part.id}:${name}`, title: labelOf(name, node), subtitle: inPart, trailing: typeOf(node) === "array" ? "List" : "Field", href, words: name });
-    }
+    const walk = (holder: JsonSchema, place: string, keyPath: string, parents: string, depth: number) => {
+      for (const [name, raw] of Object.entries(holder.properties ?? {})) {
+        const node = resolve(raw, root);
+        if (!canSeeAdvanced && isAdvanced(name, node, collection.name)) continue;
+        const title = labelOf(name, node);
+        results.push({ key: `field:${collection.name}:${keyPath}.${name}`, title, subtitle: place, trailing: typeOf(node) === "array" ? "List" : "Field", href, words: `${name} ${parents}` });
+        if (depth >= MAX_DEPTH) continue;
+        // The fields inside a group, or inside each item of a list of groups (not a picture's own fields).
+        const inner = typeOf(node) === "array" ? resolve(node.items, root) : node;
+        if (typeOf(inner) === "object" && inner.properties && !isMedia(inner)) walk(inner, `${place} · ${title}`, `${keyPath}.${name}`, `${parents} ${title}`, depth + 1);
+      }
+    };
+    walk(part.kind === "list" ? resolve(part.schema.items, root) : part.schema, part.id === MAIN_PART ? where : `${where} · ${part.title}`, part.id, part.id === MAIN_PART ? "" : part.title, 1);
   }
   return results;
 }
