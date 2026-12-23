@@ -7,6 +7,7 @@ import { FIELD_LABEL, INPUT } from "@/components/forms";
 import { Button, CAPS_LABEL } from "@/components/ui";
 import { Dropdown } from "@/components/Dropdown";
 
+import { InlineLoading } from "@/components/PageSpinner";
 const isVideo = (item: MediaItem) => item.content_type.startsWith("video/");
 
 /** A small preview: the image itself, a video's first frame, or a file icon for a PDF or 3D model. */
@@ -79,7 +80,7 @@ function Picker({ kind: fixedKind, onPick, onClose }: { kind: MediaKind | null; 
         <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search" aria-label="Search files" className={`${INPUT} sm:w-64`} />
         {!fixedKind && <Dropdown label="File type" value={chosenKind} options={KINDS} onChange={(next) => setChosenKind(next as MediaKind | "")} className={`${INPUT} w-auto font-semibold`} />}
       </div>
-      {!media && <div className="h-24 animate-pulse rounded-2xl bg-neutral-100" />}
+      {!media && <InlineLoading />}
       {shown?.length === 0 && <p className="py-6 text-center text-sm text-neutral-400">Nothing matches</p>}
       <ul className="grid max-h-72 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-5">
         {shown?.map((item) => (
@@ -108,10 +109,11 @@ export function MediaField({ title, kind = null, showTitle = true, value, onChan
       <div role="group" aria-label={title} className="flex flex-wrap items-center gap-3 rounded-3xl border border-dashed border-neutral-300 p-3">
         {chosen && <MediaThumb item={chosen} />}
         {/* Empty on a phone: no "Nothing chosen", so the buttons sit at the start of a small box. */}
-        <span className={`min-w-0 flex-1 truncate text-sm ${value?.asset_id || value?.url ? "" : "hidden text-neutral-400 sm:block"}`}>
+        <span className={`min-w-0 flex-1 truncate text-sm ${value?.asset_id || value?.url ? "max-sm:line-clamp-2 max-sm:whitespace-normal max-sm:break-all" : "hidden text-neutral-400 sm:block"}`}>
           {chosen ? chosen.filename : value?.asset_id ? "File not found" : value?.url ? value.url : "Nothing chosen"}
         </span>
-        <div className="flex flex-wrap gap-1">
+        {/* Phone (team, 24 Dec): the buttons on a line of their own, so the file name beside the picture isn't cut to "a..". */}
+        <div className="flex flex-wrap gap-1 max-sm:w-full">
           <Button variant="secondary" onClick={() => setMode(mode === "PICK" ? "IDLE" : "PICK")}>
             {value?.asset_id ? "Change" : "Choose File"}
           </Button>

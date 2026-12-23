@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
 import { PageTitle } from "@/components/PageTitle";
+import { PageLoading } from "@/components/PageSpinner";
 
 export type ButtonVariant = "primary" | "secondary";
 
@@ -133,11 +134,7 @@ export function ErrorState({ message }: { message: string }) {
   );
 }
 
+/** While a screen's data loads: the spinner, as in the CRM (team, 24 Dec: no grey blurred boxes with real data). */
 export function LoadingState() {
-  return (
-    <div className="space-y-4" aria-busy="true" aria-label="Loading">
-      <div className="h-12 w-64 animate-pulse rounded-full bg-neutral-300/50" />
-      <div className="h-64 animate-pulse rounded-[1.75rem] bg-white/50" />
-    </div>
-  );
+  return <PageLoading />;
 }

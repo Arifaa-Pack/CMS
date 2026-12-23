@@ -5,7 +5,8 @@ import { type Version, restoreVersion, useVersions } from "@/lib/api/cms";
 import { type Column, DataTable } from "@/components/DataTable";
 import { Button, StatusPill } from "@/components/ui";
 import { labelOf } from "@/components/editor/fieldRules";
-
+
+import { InlineLoading } from "@/components/PageSpinner";
 /** An action that can't be taken back in one click: what it does, and its button. */
 export interface Confirmation {
   text: string;
@@ -61,7 +62,7 @@ export function VersionHistory({ collection, docKey, draft, live, onConfirm }: {
     if (draft) onConfirm({ text: `Restore version ${number}?`, detail: "It replaces the current draft.", label: "Restore", run });
     else void run();
   };
-  if (!versions) return <div className="h-16 animate-pulse rounded-2xl bg-neutral-100" />;
+  if (!versions) return <InlineLoading />;
   return (
     <div className="space-y-4">
       {draft && live && (

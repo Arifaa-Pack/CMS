@@ -326,8 +326,9 @@ function List({ name, title, schema, value, english, ctx, onChange }: { name: st
 
   const controls = (index: number) => (
     <>
-      {/* Team (23 Dec): a plain list (phones, emails, words) has no up / down arrows, only Remove. */}
-      {!isPrimitive && (
+      {/* Team (23 Dec): a plain list (phones, emails, words) has no up / down arrows, only Remove; nor has a list of photos
+          or files (team, 24 Dec: product photos). */}
+      {!isPrimitive && !isMedia(itemSchema) && (
         <>
       <button type="button" disabled={index === 0} onClick={() => move(index, index - 1)} aria-label="Move up" className="press grid size-8 place-items-center rounded-full hover-white disabled:opacity-30">
         <ArrowUp className="size-3.5" />
@@ -348,7 +349,7 @@ function List({ name, title, schema, value, english, ctx, onChange }: { name: st
       <Label title={title} />
       {count === 0 && followsEnglish && <p className="px-1 text-xs text-neutral-400">Add items in English first</p>}
       {Array.from({ length: count }, (_, index) =>
-        // A photo or file is its own box: no title, no fold, and its order buttons sit beside Change and Link.
+        // A photo or file is its own box: no title, no fold, and Remove sits beside Change and Link.
         isMedia(itemSchema) ? (
           <MediaField key={index} title={itemTitle(index)} kind={mediaKindOf(name, title)} showTitle={false} value={items[index] as Record<string, string> | null} onChange={(next) => set(index, next)} actions={controls(index)} />
         ) : (

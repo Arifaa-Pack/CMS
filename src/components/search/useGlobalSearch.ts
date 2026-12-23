@@ -5,6 +5,7 @@ import { type JsonSchema, isMedia, resolve, typeOf } from "@/components/editor/S
 import { MAIN_PART, partQuery, partsOf } from "@/components/editor/EditorParts";
 import { isAdvanced, labelOf } from "@/components/editor/fieldRules";
 import { shortTitleOf } from "@/components/Shell";
+import { buttonResults } from "@/components/search/searchButtons";
 import { canRestore } from "@/config/roles";
 import { type CollectionInfo, collectionHref, useAllDocuments, useCollections, useMedia } from "@/lib/api/cms";
 import { useSession } from "@/store/session";
@@ -20,7 +21,7 @@ export interface SearchResult {
 }
 
 /** How many of each kind show, so one big type doesn't push the rest out of view. */
-const LIMIT = { items: 12, fields: 12, media: 6 };
+const LIMIT = { items: 12, buttons: 8, fields: 12, media: 6 };
 
 /** A word without a plural "s", so "phones" finds "Phone". */
 const stem = (word: string) => (word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word);
@@ -109,6 +110,7 @@ export function useGlobalSearch(query: string): SearchResult[] {
     const shownItems = items.filter((item) => item.trailing !== "Page" || !types.some((type) => type.href === item.href));
     return [
       ...fixed.filter(matches),
+      ...buttonResults(canSeeAdvanced).filter(matches).slice(0, LIMIT.buttons),
       ...shownItems.filter(matches).slice(0, LIMIT.items),
       ...fields.filter(matches).slice(0, LIMIT.fields),
       ...files.filter(matches).slice(0, LIMIT.media),

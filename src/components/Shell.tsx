@@ -145,12 +145,13 @@ export function Sidebar() {
         <OverviewListTitle title={currentTitle} isPageNamed={isListPage} isOverview={pathname === "/"} />
       </Suspense>
       <GlobalSearchButton className="flex md:hidden" />
-      {/* Phone: the menu slides in from the left, with the person and Log out at the bottom (as in the CRM). Drawn on
+      {/* Phone: the menu slides in from the left, with the person and Log out at the bottom (as in the CRM); it scrolls
+          without a scroll line (team, 24 Dec). Drawn on
           the page body: inside the glass bar (backdrop-filter) a fixed panel would be trapped in the bar. */}
       {isMenuOpen &&
         createPortal(
           <div className="fixed inset-0 z-[60] bg-black/25 backdrop-blur-[2px] md:hidden">
-            <div ref={menuPanel} role="dialog" aria-label="Menu" className="animate-enter scroll-thin flex h-full w-72 max-w-[85vw] flex-col overflow-y-auto rounded-r-[2rem] bg-white p-4 pt-5 shadow-2xl">
+            <div ref={menuPanel} role="dialog" aria-label="Menu" className="animate-enter flex h-full w-72 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-w-[85vw] flex-col overflow-y-auto rounded-r-[2rem] bg-white p-4 pt-5 shadow-2xl">
               <div className="mb-3 flex items-center justify-between border-b border-neutral-200 px-2 pb-4">
                 <span className="flex items-center gap-2.5">
                   <BrandMark size={36} />
@@ -184,7 +185,8 @@ export function TopBar() {
   const isDemo = useSyncExternalStore(subscribeDemoMode, isDemoMode, () => false);
   return (
     <header id="top-bar" className="flex items-center justify-between gap-2 px-1 pt-1 pb-4 md:px-4 md:pb-5">
-      <div id={PAGE_TITLE_SLOT} className="max-w-[70%] min-w-0 shrink-0" />
+      {/* Phone and tablet (team, 24 Dec): a long name takes the room left and wraps, so View On Website stays in view. */}
+      <div id={PAGE_TITLE_SLOT} className="max-w-[70%] min-w-0 shrink-0 max-lg:max-w-none max-lg:flex-1 max-lg:shrink" />
       <div id={PAGE_ACTION_SLOT} className="ml-auto shrink-0 self-center empty:hidden lg:hidden" />
       <span className="hidden items-center gap-4 md:flex">
         {isDemo && <span className="shrink-0 whitespace-nowrap text-xs font-medium max-lg:hidden">Sample Content</span>}

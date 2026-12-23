@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Pencil } from "lucide-react";
+import { ArrowLeft, ArrowRight, History, Pencil } from "lucide-react";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -28,9 +28,6 @@ const COLUMNS: Column<Item>[] = [
   { label: "Status", cell: (item) => <StatusPill status={item.status} />, width: "15%" },
   { label: "Changed", cell: (item) => formatWhen(item.updated_at) },
 ];
-
-/** How many latest changes the phone overview lists under its numbers. */
-const PHONE_RECENT_COUNT = 5;
 
 /** Phone and tablet (as the CRM): an item's name and type; opened, its state, when it changed and Edit. */
 const itemCard = (item: Item) => (
@@ -126,10 +123,12 @@ function ListPage({ list, items, collections }: { list: (typeof LISTS)[number]; 
 }
 
 /**
- * Phone and tablet (as the CRM's overview): what needs attention first: two numbers (each opens its list), the latest
- * changes as the one phone list, then every content type as a small icon tile (the same icons as the menu).
+ * Phone and tablet (as the CRM's overview): what needs attention first: two numbers (each opens its list), then Recent Changes
+ * and every content type as a small icon tile (the same icons as the menu).
  */
 function PhoneOverview({ collections, items }: { collections: CollectionInfo[]; items?: Item[] }) {
+  // Team (24 Dec): one spinner until the content has loaded, not cards with empty numbers.
+  if (!items) return <div className="lg:hidden"><LoadingState /></div>;
   const waiting = items ? rowsOf("waiting", items) : [];
   const recent = items ? rowsOf("recent", items) : [];
   const numbers = [
@@ -147,22 +146,20 @@ function PhoneOverview({ collections, items }: { collections: CollectionInfo[]; 
         ))}
       </div>
       <section>
-        <h2 className="mb-2 px-1 text-sm font-semibold">Recent Changes</h2>
-        {items ? (
-          <DataTable rows={recent.slice(0, PHONE_RECENT_COUNT)} columns={COLUMNS} rowKey={(item) => `${item.collection.name}-${item.key}`} pageSize={Infinity} emptyText="Nothing changed yet" mobileCard={itemCard} phoneDetails={itemDetails} />
-        ) : (
-          <LoadingState />
-        )}
-      </section>
-      <section>
         <h2 className="mb-2 px-1 text-sm font-semibold">Content</h2>
         <div className="grid grid-cols-2 gap-2">
+          {/* Team (24 Dec): Recent Changes first among the content tiles (a card, as on a laptop); its page has the search box. */}
+          <Link href="/?list=recent" className="animate-enter lift panel flex items-center gap-2.5 px-3 py-3">
+            <History className="size-4 shrink-0" strokeWidth={1.75} />
+            <span className="min-w-0 text-sm leading-tight font-medium">Recent Changes</span>
+          </Link>
           {collections.map((collection, index) => {
             const Icon = iconOf(collection.name);
             return (
               <Link key={collection.name} href={collectionHref(collection)} className="animate-enter lift panel flex items-center gap-2.5 px-3 py-3" style={enterDelay(index)}>
                 <Icon className="size-4 shrink-0" strokeWidth={1.75} />
-                <span className="min-w-0 truncate text-sm font-medium">{shortTitleOf(collection)}</span>
+                {/* Team (24 Dec): a long name ("Quality Line Stations") wraps to a second line, never cut to "…". */}
+                <span className="min-w-0 text-sm leading-tight font-medium">{shortTitleOf(collection)}</span>
               </Link>
             );
           })}

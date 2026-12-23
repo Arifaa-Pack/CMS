@@ -5,7 +5,11 @@ import { AnimatePresence, motion } from "motion/react";
 import { useSyncExternalStore } from "react";
 import { TOAST_SPRING } from "@/config/motion";
 
-const TOAST_DURATION_MS = 2800;
+/** Team (24 Dec): long enough to read: at least 5 seconds, longer for a long message (Preview's), at most 10. */
+const MIN_SHOWN_MS = 5000;
+const MAX_SHOWN_MS = 10_000;
+const MS_PER_CHARACTER = 60;
+const shownFor = (message: string) => Math.min(MAX_SHOWN_MS, Math.max(MIN_SHOWN_MS, message.length * MS_PER_CHARACTER));
 
 interface Toast {
   id: number;
@@ -25,7 +29,7 @@ function setToasts(next: Toast[]) {
 export function showToast(message: string) {
   const id = ++toastSequence;
   setToasts([...toasts, { id, message }]);
-  setTimeout(() => setToasts(toasts.filter((toast) => toast.id !== id)), TOAST_DURATION_MS);
+  setTimeout(() => setToasts(toasts.filter((toast) => toast.id !== id)), shownFor(message));
 }
 
 const NO_TOASTS: Toast[] = [];

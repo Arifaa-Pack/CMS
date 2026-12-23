@@ -14,6 +14,7 @@ import { formatWhen } from "@/lib/format";
 import { humanize, labelOf } from "@/components/editor/fieldRules";
 import { useStoredState } from "@/hooks/useRemembered";
 
+import { InlineLoading } from "@/components/PageSpinner";
 /** A stored value in words: text as it is, a switch as Yes / No, a list of words joined, anything bigger as a count. */
 function readable(value: unknown): ReactNode {
   if (value === null || value === undefined || value === "") return undefined;
@@ -27,7 +28,7 @@ function readable(value: unknown): ReactNode {
 function DocumentDetails({ item }: { item: DeletedDocument }) {
   const { data: detail, error } = useDeletedDocument(item);
   if (error && !detail) return <p className="text-sm">{error.message}</p>;
-  if (!detail) return <div className="h-12 animate-pulse rounded-2xl bg-neutral-100" />;
+  if (!detail) return <InlineLoading />;
   const latest = (detail.versions[0]?.data as { en?: Record<string, unknown> } | undefined)?.en ?? {};
   return (
     <div className="space-y-3 rounded-3xl border border-neutral-200 bg-white p-3">

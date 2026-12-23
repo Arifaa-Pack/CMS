@@ -22,6 +22,16 @@ export function PageLoading() {
   );
 }
 
+/** A part of a screen that is still loading (a quote, a history, a list in a panel): a small spinner in its place, as
+ * everywhere else (team, 24 Dec: spinners, not grey boxes). */
+export function InlineLoading() {
+  return (
+    <div className="grid place-items-center py-6">
+      <span role="status" aria-label="Loading" className="inline-block size-6 animate-spin rounded-full border-[3px] border-neutral-300 border-t-black" />
+    </div>
+  );
+}
+
 /**
  * Team review (19 Dec, option A): a click on a link to another page shows the spinner over the page until the new page
  * is there, for at least half a second; the sidebar stays above it. Listens in the capture phase, before the link's
