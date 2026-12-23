@@ -42,7 +42,7 @@ interface DataTableProps<Row> {
    */
   phoneDetails?: (row: Row) => PhoneDetailsContent;
   /**
-   * The simple form of phoneDetails: the opened row lists the other columns (label and value), and the Action line has
+   * The simple form of phoneDetails: the opened row lists the other columns (label and value), and the bottom right has
    * one button with this name ("Edit …" a pencil, else an arrow) that does what a row click does on a laptop.
    */
   phoneOpenLabel?: string;

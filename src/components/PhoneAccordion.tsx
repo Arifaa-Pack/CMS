@@ -7,7 +7,7 @@ import { type ReactNode, useState } from "react";
 /** One line of an opened row: a small grey label and its value. */
 export type PhoneFact = [label: string, value: ReactNode];
 
-/** What a phone row shows once opened: its facts, then an Action line (optional). */
+/** What a phone row shows once opened: its facts, then its buttons (optional). */
 export interface PhoneDetailsContent {
   facts: PhoneFact[];
   actions?: ReactNode;
@@ -42,29 +42,29 @@ export function AccordionRow({ isOpen, onToggle, summary, details }: { isOpen: b
   );
 }
 
-/** The opened details: label and value on each line, lined up with the name (after the arrow), and the Action line. */
+/**
+ * The opened details: label and value on each line, lined up with the name (after the arrow); then the row's buttons at
+ * the bottom right, with no "Action" label (team, 23 Dec).
+ */
 export function PhoneDetails({ facts, actions }: PhoneDetailsContent) {
   return (
-    <dl className="grid grid-cols-[5.5rem_1fr] items-center gap-x-3 gap-y-2.5 pl-10 text-sm">
-      {facts.map(([label, value]) => (
-        <div key={label} className="contents">
-          <dt className="text-xs text-neutral-500">{label}</dt>
-          <dd className="min-w-0 wrap-break-word">{value}</dd>
-        </div>
-      ))}
-      {actions && (
-        <>
-          <dt className="text-xs text-neutral-500">Action</dt>
-          <dd className="flex flex-wrap items-center gap-2">{actions}</dd>
-        </>
-      )}
-    </dl>
+    <>
+      <dl className="grid grid-cols-[5.5rem_1fr] items-center gap-x-3 gap-y-2.5 pl-10 text-sm">
+        {facts.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="text-xs text-neutral-500">{label}</dt>
+            <dd className="min-w-0 wrap-break-word">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {actions && <div className="mt-2 flex flex-wrap items-center justify-end gap-2">{actions}</div>}
+    </>
   );
 }
 
 const ACTION_BUTTON = "press grid size-9 place-items-center rounded-full border border-neutral-300 bg-white hover:border-black disabled:opacity-40";
 
-/** A round icon button on the Action line: opens a page (href) or does something (onClick). */
+/** A round icon button at the bottom right of an opened row: opens a page (href) or does something (onClick). */
 export function PhoneAction({ icon: Icon, label, href, onClick, disabled = false }: { icon: LucideIcon; label: string; href?: string; onClick?: () => void; disabled?: boolean }) {
   if (href) {
     return (
