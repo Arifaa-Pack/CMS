@@ -14,7 +14,7 @@ import { useSession } from "@/store/session";
 import { useDismiss } from "@/hooks/useDismiss";
 import { useSmoothScroll } from "@/hooks/useSmoothScroll";
 import { BrandMark } from "@/components/BrandMark";
-import { PAGE_TITLE_SLOT } from "@/components/PageTitle";
+import { PAGE_ACTION_SLOT, PAGE_TITLE_SLOT } from "@/components/PageTitle";
 import { openCommandPalette } from "@/components/search/paletteStore";
 import { initialsOf } from "@/components/ui";
 
@@ -185,6 +185,7 @@ export function TopBar() {
   return (
     <header id="top-bar" className="flex items-center justify-between gap-2 px-1 pt-1 pb-4 md:px-4 md:pb-5">
       <div id={PAGE_TITLE_SLOT} className="max-w-[70%] min-w-0 shrink-0" />
+      <div id={PAGE_ACTION_SLOT} className="ml-auto shrink-0 self-center empty:hidden lg:hidden" />
       <span className="hidden items-center gap-4 md:flex">
         {isDemo && <span className="shrink-0 whitespace-nowrap text-xs font-medium max-lg:hidden">Sample Content</span>}
         <GlobalSearchButton className="flex" />

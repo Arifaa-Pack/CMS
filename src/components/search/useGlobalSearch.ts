@@ -22,7 +22,16 @@ export interface SearchResult {
 /** How many of each kind show, so one big type doesn't push the rest out of view. */
 const LIMIT = { items: 12, fields: 12, media: 6 };
 
-const plain = (text: string) => text.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+/** A word without a plural "s", so "phones" finds "Phone". */
+const stem = (word: string) => (word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word);
+const wordsIn = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(stem);
+
+/** Word by word, in any order (as in the CRM, 23 Dec): every typed word starts a word of the name or its other words. */
+function matchesWords(typed: string[], text: string) {
+  const words = wordsIn(text);
+  const joined = words.slice(0, -1).map((word, index) => word + words[index + 1]);
+  return typed.every((part) => words.some((word) => word.startsWith(part)) || joined.some((pair) => pair.startsWith(part)));
+}
 
 /** The pages and the overview's two lists. */
 function pageResults(canSeeDeleted: boolean): SearchResult[] {
@@ -70,13 +79,13 @@ export function useGlobalSearch(query: string): SearchResult[] {
   const fields = useMemo(() => (collections ?? []).flatMap((collection) => fieldResults(collection, canSeeAdvanced)), [collections, canSeeAdvanced]);
 
   return useMemo(() => {
-    const needle = plain(query);
-    const matches = (result: SearchResult) => plain(`${result.title} ${result.words ?? ""}`).includes(needle);
+    const typed = wordsIn(query);
+    const matches = (result: SearchResult) => matchesWords(typed, `${result.title} ${result.words ?? ""}`);
     const types: SearchResult[] = (collections ?? []).map((collection) => ({
       key: `type:${collection.name}`, title: shortTitleOf(collection), subtitle: collection.single ? "Content · one page" : "Content", trailing: "Type", href: collectionHref(collection), words: `${collection.name} ${collection.title}`,
     }));
     const fixed = [...pageResults(canSeeAdvanced), ...types];
-    if (!needle) return fixed;
+    if (typed.length === 0) return fixed;
 
     const items: SearchResult[] = (documents ?? []).map((document) => ({
       key: `item:${document.collection.name}:${document.key}`, title: document.title || document.key, subtitle: shortTitleOf(document.collection), trailing: document.collection.single ? "Page" : "Item",

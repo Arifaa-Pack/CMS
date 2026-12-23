@@ -13,7 +13,7 @@ import { type Confirmation, VersionHistory } from "@/components/editor/VersionHi
 import { showToast } from "@/components/Toaster";
 import { Button, ErrorState, LoadingState, Section, SegmentedControl, StatusPill } from "@/components/ui";
 import { ConfirmDialog } from "@/components/ConfirmButton";
-import { PageTitle } from "@/components/PageTitle";
+import { PageTitle, PageTitleAction } from "@/components/PageTitle";
 import { type JsonSchema, type Lang, formatProblems, prune } from "@/components/editor/SchemaForm";
 import { canRestore } from "@/config/roles";
 import { useSession } from "@/store/session";
@@ -181,7 +181,7 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
       <Button variant="secondary" disabled={isBusy} onClick={() => void preview()}>
         Preview
       </Button>
-      <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Note" aria-label="Publish note" maxLength={500} className="glass h-10 w-44 min-w-0 flex-1 rounded-full px-4 text-sm shadow-sm outline-none placeholder:text-neutral-400 focus:bg-white md:flex-none" />
+      <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Note" aria-label="Publish note" maxLength={500} className="glass h-10 w-32 min-w-0 flex-1 rounded-full lg:w-44 px-4 text-sm shadow-sm outline-none placeholder:text-neutral-400 focus:bg-white md:flex-none" />
     </>
   );
 
@@ -334,13 +334,21 @@ export function DocumentEditor({ collection, docKey }: { collection: string; doc
             {info.single ? <span className="max-lg:hidden">{SINGLE_LINES[collection]}</span> : isNew ? "New: not saved yet" : doc && <StatusPill status={statusOf(doc)} />}
             {/* Team review (19 Dec): the live page, from the website address in Site settings. */}
             {website.url && livePath && (
-              <a href={`${website.url}${livePath}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-black underline-offset-4 hover:underline">
+              <a href={`${website.url}${livePath}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-black underline-offset-4 hover:underline max-lg:hidden">
                 View On Website
               </a>
             )}
           </p>
         </div>
       </header>
+      {/* Phone and tablet (team, 23 Dec): View On Website at the right of the product's name, in the top bar. */}
+      {website.url && livePath && (
+        <PageTitleAction>
+          <a href={`${website.url}${livePath}`} target="_blank" rel="noopener noreferrer" className="text-sm font-medium whitespace-nowrap text-black underline-offset-4 hover:underline">
+            View On Website
+          </a>
+        </PageTitleAction>
+      )}
       {/* A fresh form whenever the stored draft or live version changes (after a save, publish or restore). */}
       <EditorForm key={`${doc?.draft?.revision ?? "-"}:${doc?.published?.number ?? "-"}:${doc?.draft?.number ?? "-"}`} collection={collection} docKey={docKey} schema={info.json_schema as JsonSchema} doc={doc ?? null} isNew={isNew} isSingle={info.single} />
     </>

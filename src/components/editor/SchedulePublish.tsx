@@ -82,7 +82,7 @@ interface ScheduleButtonProps {
   onScheduled: () => void;
 }
 
-/** Beside Publish: a clock icon on a phone, "Schedule" from a tablet up. Hidden with the real backend for now. */
+/** Beside Publish: a clock icon on a phone and tablet, "Schedule" on a laptop. Hidden with the real backend for now. */
 export function ScheduleButton({ collection, docKey, note, disabled, beforeSchedule, onScheduled }: ScheduleButtonProps) {
   const isSample = useIsSample();
   const [isOpen, setIsOpen] = useState(false);
@@ -96,9 +96,9 @@ export function ScheduleButton({ collection, docKey, note, disabled, beforeSched
   };
   return (
     <>
-      <Button variant="secondary" disabled={disabled} onClick={() => setIsOpen(true)} aria-label="Schedule publish" title="Schedule publish" className="max-md:size-10 max-md:px-0!">
-        <CalendarClock className="size-4 md:hidden" />
-        <span className="max-md:hidden">Schedule</span>
+      <Button variant="secondary" disabled={disabled} onClick={() => setIsOpen(true)} aria-label="Schedule publish" title="Schedule publish" className="max-lg:size-10 max-lg:px-0!">
+        <CalendarClock className="size-4 lg:hidden" />
+        <span className="max-lg:hidden">Schedule</span>
       </Button>
       {isOpen && <ScheduleDialog onSchedule={(at) => void schedule(at)} onCancel={() => setIsOpen(false)} />}
     </>
