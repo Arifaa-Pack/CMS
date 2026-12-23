@@ -25,40 +25,43 @@ export function useOpenRow() {
  * a round black arrow before the row, and a tap opens the details right under it; a second tap closes it.
  */
 export function AccordionRow({ isOpen, onToggle, summary, details }: { isOpen: boolean; onToggle: () => void; summary: ReactNode; details: PhoneDetailsContent }) {
+  // Only buttons, no facts (Message texts): they sit inside the row, at the right under its top-right word (team, 23 Dec).
+  const isInline = details.facts.length === 0 && Boolean(details.actions);
   return (
-    <>
-      <button type="button" aria-expanded={isOpen} onClick={onToggle} className={`press flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover-white ${isOpen ? "bg-white" : ""}`}>
+    <div className="relative">
+      <button type="button" aria-expanded={isOpen} onClick={onToggle} className={`press flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition-colors hover-white ${isOpen ? "bg-white" : ""} ${isOpen && isInline ? "pb-12" : ""}`}>
         <span className="grid size-7 shrink-0 place-items-center rounded-full bg-black text-white">
           <ChevronDown className={`size-4 transition-transform ${isOpen ? "rotate-180" : ""}`} />
         </span>
         <span className="min-w-0 flex-1">{summary}</span>
       </button>
-      {isOpen && (
-        <div className="animate-enter px-3 pt-3 pb-3">
+      {isOpen && isInline && <div className="animate-enter absolute right-3 bottom-3 flex gap-2">{details.actions}</div>}
+      {isOpen && !isInline && (
+        <div className="animate-enter p-3">
           <PhoneDetails {...details} />
         </div>
       )}
-    </>
+    </div>
   );
 }
 
 /**
- * The opened details: label and value on each line, lined up with the name (after the arrow); then the row's buttons at
- * the bottom right, with no "Action" label (team, 23 Dec).
+ * The opened details: label and value on each line, with the same space on every side (team, 23 Dec). The row's
+ * buttons sit at the right of the last line, not on a line of their own, so no empty space is left (team, 23 Dec).
  */
 export function PhoneDetails({ facts, actions }: PhoneDetailsContent) {
+  if (facts.length === 0) return actions ? <div className="flex flex-wrap items-center justify-end gap-2">{actions}</div> : null;
   return (
-    <>
-      <dl className="grid grid-cols-[5.5rem_1fr] items-center gap-x-3 gap-y-2.5 pl-10 text-sm">
-        {facts.map(([label, value]) => (
-          <div key={label} className="contents">
-            <dt className="text-xs text-neutral-500">{label}</dt>
-            <dd className="min-w-0 wrap-break-word">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {actions && <div className="mt-2 flex flex-wrap items-center justify-end gap-2">{actions}</div>}
-    </>
+    <dl className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-x-3 gap-y-2.5 text-sm">
+      {facts.map(([label, value], index) => (
+        <div key={label} className="contents">
+          <dt className="text-xs text-neutral-500">{label}</dt>
+          {/* The last value leaves the third column to the buttons; the others use the whole width. */}
+          <dd className={`min-w-0 wrap-break-word ${actions && index === facts.length - 1 ? "" : "col-span-2"}`}>{value}</dd>
+        </div>
+      ))}
+      {actions && <div className="flex items-center justify-end gap-2">{actions}</div>}
+    </dl>
   );
 }
 
