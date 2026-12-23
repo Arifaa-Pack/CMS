@@ -1,5 +1,6 @@
 "use client";
 
+import { Pencil, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { type BulkAction, type DocumentSummary, runOnMany, useCollections, useDocuments } from "@/lib/api/cms";
@@ -8,6 +9,8 @@ import { Button, ErrorState, LoadingState, PageHeader, StatusPill } from "@/comp
 import { FormCard, TextInput } from "@/components/forms";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
+import { FiltersButton } from "@/components/FiltersButton";
+import { PhoneAction } from "@/components/PhoneAccordion";
 import { formatWhen } from "@/lib/format";
 import { useStoredState } from "@/hooks/useRemembered";
 
@@ -87,6 +90,7 @@ export function CollectionScreen({ collection }: { collection: string }) {
   // Team review (19 Dec): ticked items, to publish, take off or delete many at once (e.g. the ERP import's new drafts).
   const [chosen, setChosen] = useState<Set<string>>(() => new Set());
   const [isBusy, setIsBusy] = useState(false);
+  const [areFiltersOpen, setAreFiltersOpen] = useState(false);
   const info = collections?.find((item) => item.name === collection);
 
   // Site settings and other single types have one document, named after the type.
@@ -130,11 +134,19 @@ export function CollectionScreen({ collection }: { collection: string }) {
     ...COLUMNS,
   ];
 
+  const filterClass = (isSet: boolean) => `glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white max-lg:w-full ${isSet ? "text-black" : "text-neutral-600"}`;
+  const filters = (
+    <>
+      <Dropdown label="Status" value={status} options={STATUS_FILTERS} onChange={(next) => setStatus(next as StatusFilter)} className={filterClass(Boolean(status))} />
+      <Dropdown label="Sort" value={sortBy} options={SORTS} onChange={(next) => setSortBy(next as SortBy)} className={filterClass(Boolean(sortBy))} />
+    </>
+  );
+
   return (
     <>
       <PageHeader title={info.title} subtitle={PAGE_LINES[collection]}>
         {!isAdding && (
-          <Button onClick={() => setIsAdding(true)}>
+          <Button onClick={() => setIsAdding(true)} className="max-lg:hidden">
             New
           </Button>
         )}
@@ -144,22 +156,24 @@ export function CollectionScreen({ collection }: { collection: string }) {
           <NewDocument collection={collection} existing={documents.map((document) => document.key)} onCancel={() => setIsAdding(false)} />
         </div>
       )}
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-4 hidden flex-wrap items-center gap-2 lg:flex">
         <SearchBox value={search} onChange={setSearch} placeholder="Search" />
-        <Dropdown
-          label="Status"
-          value={status}
-          options={STATUS_FILTERS}
-          onChange={(next) => setStatus(next as StatusFilter)}
-          className={`glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white ${status ? "text-black" : "text-neutral-600"}`}
-        />
-        <Dropdown
-          label="Sort"
-          value={sortBy}
-          options={SORTS}
-          onChange={(next) => setSortBy(next as SortBy)}
-          className={`glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white ${sortBy ? "text-black" : "text-neutral-600"}`}
-        />
+        {filters}
+      </div>
+      {/* Phone and tablet (as the CRM): search, the filter icon and a round + in one line; a tap on the icon shows the filters. */}
+      <div className="relative z-10 mb-4 lg:hidden">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <SearchBox value={search} onChange={setSearch} placeholder="Search" />
+          </div>
+          <FiltersButton isOpen={areFiltersOpen} count={Number(Boolean(status)) + Number(Boolean(sortBy))} onToggle={() => setAreFiltersOpen((open) => !open)} />
+          {!isAdding && (
+            <Button aria-label="New" onClick={() => setIsAdding(true)} className="size-10 shrink-0 px-0!">
+              <Plus className="size-4" />
+            </Button>
+          )}
+        </div>
+        {areFiltersOpen && <div className="animate-enter mt-2 grid grid-cols-2 gap-2">{filters}</div>}
       </div>
       {shown.length > 0 && (
         <div className="mb-3 hidden flex-wrap items-center gap-3 px-2 lg:flex">
@@ -191,15 +205,20 @@ export function CollectionScreen({ collection }: { collection: string }) {
         onRowClick={open}
         minWidth={560}
         emptyText={documents.length === 0 ? "Nothing here yet" : "Nothing matches"}
+        // Phone and tablet (as the CRM): the name and its state; a tap opens when it changed and the Edit button.
         mobileCard={(document) => (
-          <span className="flex items-center justify-between gap-3">
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-medium">{document.title}</span>
-              <span className="block truncate text-xs text-neutral-500">{formatWhen(document.updated_at)}</span>
-            </span>
-            <StatusPill status={document.status} />
-          </span>
+          <>
+            <span className="block truncate text-sm font-semibold">{document.title}</span>
+            <span className="mt-0.5 block"><StatusPill status={document.status} /></span>
+          </>
         )}
+        phoneDetails={(document) => ({
+          facts: [
+            ["Status", <StatusPill key="status" status={document.status} />],
+            ["Changed", formatWhen(document.updated_at)],
+          ],
+          actions: <PhoneAction icon={Pencil} label="Edit" href={`/content/${collection}/${document.key}`} />,
+        })}
       />
     </>
   );

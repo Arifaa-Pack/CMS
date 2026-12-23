@@ -1,6 +1,6 @@
 "use client";
 
-import { SearchX, Upload } from "lucide-react";
+import { Plus, SearchX, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { canRestore } from "@/config/roles";
 import { MEDIA_ACCEPT, type MediaItem, deleteMedia, restoreMedia, saveAlt, uploadMedia, useMedia } from "@/lib/api/cms";
@@ -10,6 +10,7 @@ import { MediaThumb, VideoPlayer } from "@/components/editor/MediaField";
 import { Button, CAPS_LABEL, ErrorState, LoadingState, PageHeader, enterDelay } from "@/components/ui";
 import { SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
+import { FiltersButton } from "@/components/FiltersButton";
 import { PAGE_SIZE, Pagination, usePaging } from "@/components/Pagination";
 import { useStoredState } from "@/hooks/useRemembered";
 
@@ -70,7 +71,22 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
         </div>
       </div>
       <VideoPlayer item={item} />
-      {isAltOpen ? (
+      {/* Alt Text and Delete side by side (Delete sat lower than Alt Text); each opens its form under them. */}
+      {(!isAltOpen || deleteReason === null) && (
+        <div className="flex flex-wrap gap-2 max-lg:grid max-lg:grid-cols-2 max-lg:*:w-full">
+          {!isAltOpen && (
+            <Button variant="secondary" onClick={() => setIsAltOpen(true)}>
+              Alt Text
+            </Button>
+          )}
+          {deleteReason === null && (
+            <Button variant="secondary" onClick={() => setDeleteReason("")}>
+              Delete
+            </Button>
+          )}
+        </div>
+      )}
+      {isAltOpen && (
         <div className="space-y-3">
           <TextInput label="Alt Text (English)" autoFocus value={altEn} onChange={(event) => setAltEn(event.target.value)} />
           <TextInput label="Alt Text (Arabic)" dir="rtl" value={altAr} onChange={(event) => setAltAr(event.target.value)} />
@@ -83,16 +99,8 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
             </Button>
           </div>
         </div>
-      ) : (
-        <Button variant="secondary" className="mr-2" onClick={() => setIsAltOpen(true)}>
-          Alt Text
-        </Button>
       )}
-      {deleteReason === null ? (
-        <Button variant="secondary" onClick={() => setDeleteReason("")}>
-          Delete
-        </Button>
-      ) : (
+      {deleteReason !== null && (
         <div className="space-y-3">
           <p className={CAPS_LABEL}>Delete this file?</p>
           <p className="text-xs text-neutral-500">Pages that use it keep it. The manager or the MD can restore it.</p>
@@ -121,6 +129,7 @@ export function MediaLibrary() {
   const [search, setSearch] = useStoredState("cms:media:search", "", "session");
   const [sortBy, setSortBy] = useStoredState<SortBy>("cms:media:sort", "");
   const [isMissingAltOnly, setIsMissingAltOnly] = useStoredState("cms:media:missing-alt", false, "session");
+  const [areFiltersOpen, setAreFiltersOpen] = useState(false);
   const needle = search.trim().toLowerCase();
   const filtered = media?.filter((item) => (!needle || item.filename.toLowerCase().includes(needle)) && (!isMissingAltOnly || (item.content_type.startsWith("image/") && !item.alt.en))) ?? [];
   const shown = sortBy === "SIZE" ? [...filtered].sort((a, b) => b.size_bytes - a.size_bytes) : sortBy === "NAME" ? [...filtered].sort((a, b) => a.filename.localeCompare(b.filename)) : filtered;
@@ -140,6 +149,22 @@ export function MediaLibrary() {
     if (fileInput.current) fileInput.current.value = "";
   };
 
+  // The filters, shared by the laptop row and the phone panel (full width there).
+  const filters = (
+    <>
+      <Dropdown label="File type" value={kind} options={KINDS} onChange={(next) => setKind(next as Kind)} className={`${FILTER} max-lg:w-full ${kind === "all" ? "text-neutral-600" : "text-black"}`} />
+      <Dropdown label="Sort" value={sortBy} options={SORTS} onChange={(next) => setSortBy(next as SortBy)} className={`${FILTER} max-lg:w-full ${sortBy ? "text-black" : "text-neutral-600"}`} />
+      <button
+        type="button"
+        aria-pressed={isMissingAltOnly}
+        onClick={() => setIsMissingAltOnly(!isMissingAltOnly)}
+        className={`press h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm transition-colors ${isMissingAltOnly ? "bg-black text-white" : "glass text-neutral-600 hover-white"}`}
+      >
+        Missing Alt Text
+      </button>
+    </>
+  );
+
   return (
     // Files dropped anywhere on the page are uploaded (team review, 19 Dec).
     <div
@@ -156,28 +181,27 @@ export function MediaLibrary() {
       )}
       <PageHeader title="Media Library" subtitle="Photos, videos and files for the website.">
         <input ref={fileInput} type="file" accept={MEDIA_ACCEPT} multiple hidden onChange={(event) => void upload(event.target.files)} />
-        <Button disabled={Boolean(uploading)} onClick={() => fileInput.current?.click()}>
+        <Button disabled={Boolean(uploading)} onClick={() => fileInput.current?.click()} className="max-lg:hidden">
           {uploading ? "Uploading" : "Upload"}
         </Button>
       </PageHeader>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-4 hidden flex-wrap items-center gap-2 lg:flex">
         <SearchBox value={search} onChange={setSearch} placeholder="Search" />
-        <Dropdown
-          label="File type"
-          value={kind}
-          options={KINDS}
-          onChange={(next) => setKind(next as Kind)}
-          className={`${FILTER} ${kind === "all" ? "text-neutral-600" : "text-black"}`}
-        />
-        <Dropdown label="Sort" value={sortBy} options={SORTS} onChange={(next) => setSortBy(next as SortBy)} className={`${FILTER} ${sortBy ? "text-black" : "text-neutral-600"}`} />
-        <button
-          type="button"
-          aria-pressed={isMissingAltOnly}
-          onClick={() => setIsMissingAltOnly(!isMissingAltOnly)}
-          className={`press h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm transition-colors ${isMissingAltOnly ? "bg-black text-white" : "glass text-neutral-600 hover-white"}`}
-        >
-          Missing Alt Text
-        </button>
+        {filters}
+      </div>
+      {/* Phone and tablet (as the CRM): search, the filter icon and a round + (upload) in one line; the icon shows the filters. */}
+      <div className="relative z-10 mb-4 lg:hidden">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <SearchBox value={search} onChange={setSearch} placeholder="Search" />
+          </div>
+          <FiltersButton isOpen={areFiltersOpen} count={Number(kind !== "all") + Number(Boolean(sortBy)) + Number(isMissingAltOnly)} onToggle={() => setAreFiltersOpen((open) => !open)} />
+          <Button aria-label="Upload" disabled={Boolean(uploading)} onClick={() => fileInput.current?.click()} className="size-10 shrink-0 px-0!">
+            <Plus className="size-4" />
+          </Button>
+        </div>
+        {/* File type and Sort side by side, Missing Alt Text across the full width under them. */}
+        {areFiltersOpen && <div className="animate-enter mt-2 grid grid-cols-2 gap-2 [&>button]:col-span-2">{filters}</div>}
       </div>
       {uploading && (
         <div className="animate-enter panel mb-4 space-y-2 p-4" role="status">

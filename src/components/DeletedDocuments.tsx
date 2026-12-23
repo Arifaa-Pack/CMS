@@ -1,5 +1,6 @@
 "use client";
 
+import { FileText, RotateCcw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { canRestore } from "@/config/roles";
 import { type DeletedDocument, authorLabel, restoreDocument, useCollections, useDeletedDocument, useDeletedDocuments } from "@/lib/api/cms";
@@ -7,6 +8,8 @@ import { useSession } from "@/store/session";
 import { Button, DetailList, ErrorState, LoadingState, PageHeader, StatusPill } from "@/components/ui";
 import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
+import { FiltersButton } from "@/components/FiltersButton";
+import { PhoneAction } from "@/components/PhoneAccordion";
 import { formatWhen } from "@/lib/format";
 import { humanize, labelOf } from "@/components/editor/fieldRules";
 import { useStoredState } from "@/hooks/useRemembered";
@@ -56,6 +59,7 @@ export function DeletedDocuments() {
   // Kept in this tab, so the list is as it was when you come back.
   const [search, setSearch] = useStoredState("cms:search:deleted", "", "session");
   const [type, setType] = useStoredState("cms:type:deleted", "", "session");
+  const [areFiltersOpen, setAreFiltersOpen] = useState(false);
   const typeTitle = (name: string) => collections?.find((collection) => collection.name === name)?.title ?? humanize(name);
 
   if (!canSee) return <ErrorState message="Only the manager or the MD sees deleted items" />;
@@ -80,18 +84,33 @@ export function DeletedDocuments() {
     },
   ];
 
+  const typePicker = (
+    <Dropdown
+      label="Type"
+      value={type}
+      options={[{ value: "", label: "All Types" }, ...types.map((name) => ({ value: name, label: typeTitle(name) }))]}
+      onChange={setType}
+      className={`glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white max-lg:w-full ${type ? "text-black" : "text-neutral-600"}`}
+    />
+  );
+  const toggleDetails = (item: DeletedDocument) => setOpenKey((current) => (current === keyOf(item) ? null : keyOf(item)));
+
   return (
     <>
       <PageHeader title="Deleted Items" subtitle="Restore brings an item back as a draft." />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-4 hidden flex-wrap items-center gap-2 lg:flex">
         <SearchBox value={search} onChange={setSearch} placeholder="Search" />
-        <Dropdown
-          label="Type"
-          value={type}
-          options={[{ value: "", label: "All Types" }, ...types.map((name) => ({ value: name, label: typeTitle(name) }))]}
-          onChange={setType}
-          className={`glass h-10 rounded-full px-4 text-sm font-semibold tracking-wide shadow-sm outline-none hover-white ${type ? "text-black" : "text-neutral-600"}`}
-        />
+        {typePicker}
+      </div>
+      {/* Phone and tablet (as the CRM): search and the filter icon in one line; a tap on the icon shows the Type filter. */}
+      <div className="relative z-10 mb-4 lg:hidden">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <SearchBox value={search} onChange={setSearch} placeholder="Search" />
+          </div>
+          <FiltersButton isOpen={areFiltersOpen} count={type ? 1 : 0} onToggle={() => setAreFiltersOpen((open) => !open)} />
+        </div>
+        {areFiltersOpen && <div className="animate-enter mt-2">{typePicker}</div>}
       </div>
       <DataTable
         rememberPageAs="cms:deleted"
@@ -99,23 +118,29 @@ export function DeletedDocuments() {
         columns={columns}
         rowKey={keyOf}
         activeKey={openKey}
-        onRowClick={(item) => setOpenKey((current) => (current === keyOf(item) ? null : keyOf(item)))}
-        cardHasButtons
+        onRowClick={toggleDetails}
         emptyText={items.length === 0 ? "Nothing has been deleted" : "Nothing matches"}
         expanded={(item) => <DocumentDetails item={item} />}
+        // Phone and tablet (as the CRM): the name and its type; opened, who deleted it, when and why, Restore and Details.
         mobileCard={(item) => (
-          <div className="space-y-2">
-            <button type="button" onClick={() => setOpenKey((current) => (current === keyOf(item) ? null : keyOf(item)))} className="block w-full text-left">
-              <span className="block truncate text-sm font-medium">{item.key}</span>
-              <span className="block truncate text-xs text-neutral-500">
-                {typeTitle(item.collection)} · {formatWhen(item.deleted_at)}
-              </span>
-            </button>
-            <Button variant="secondary" onClick={() => void restoreDocument(item)}>
-              Restore
-            </Button>
-          </div>
+          <>
+            <span className="block truncate text-sm font-semibold">{item.key}</span>
+            <span className="mt-0.5 block truncate text-xs text-neutral-600">{typeTitle(item.collection)}</span>
+          </>
         )}
+        phoneDetails={(item) => ({
+          facts: [
+            ["Deleted by", authorLabel(item.deleted_by, item.deleted_by_name)],
+            ["When", formatWhen(item.deleted_at)],
+            ["Reason", item.delete_reason ?? "—"],
+          ],
+          actions: (
+            <>
+              <PhoneAction icon={RotateCcw} label="Restore" onClick={() => void restoreDocument(item)} />
+              <PhoneAction icon={FileText} label="Details" onClick={() => toggleDetails(item)} />
+            </>
+          ),
+        })}
       />
     </>
   );

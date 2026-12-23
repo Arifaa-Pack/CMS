@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Pencil } from "lucide-react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { type CollectionInfo, type DocumentSummary, collectionHref, useAllDocuments, useCollections } from "@/lib/api/cms";
@@ -11,6 +12,9 @@ import { type Column, DataTable, SearchBox } from "@/components/DataTable";
 import { Dropdown } from "@/components/Dropdown";
 import { ErrorState, LoadingState, PageHeader, StatusPill, enterDelay } from "@/components/ui";
 import { PageTitle } from "@/components/PageTitle";
+import { FiltersButton } from "@/components/FiltersButton";
+import { type PhoneDetailsContent, PhoneAction } from "@/components/PhoneAccordion";
+import { iconOf, shortTitleOf } from "@/components/Shell";
 
 type Item = DocumentSummary & { collection: CollectionInfo };
 
@@ -24,6 +28,24 @@ const COLUMNS: Column<Item>[] = [
   { label: "Status", cell: (item) => <StatusPill status={item.status} />, width: "15%" },
   { label: "Changed", cell: (item) => formatWhen(item.updated_at) },
 ];
+
+/** How many latest changes the phone overview lists under its numbers. */
+const PHONE_RECENT_COUNT = 5;
+
+/** Phone and tablet (as the CRM): an item's name and type; opened, its state, when it changed and Edit. */
+const itemCard = (item: Item) => (
+  <>
+    <span className="block truncate text-sm font-semibold">{item.title}</span>
+    <span className="mt-0.5 block truncate text-xs text-neutral-600">{item.collection.title}</span>
+  </>
+);
+const itemDetails = (item: Item): PhoneDetailsContent => ({
+  facts: [
+    ["Status", <StatusPill key="status" status={item.status} />],
+    ["Changed", formatWhen(item.updated_at)],
+  ],
+  actions: <PhoneAction icon={Pencil} label="Edit" href={hrefOf(item)} />,
+});
 
 /** A card with a title that opens a page (a content type, or an item waiting to publish). */
 function TitleCard({ href, title, index }: { href: string; title: string; index: number }) {
@@ -52,11 +74,23 @@ function ItemTable({ items, collections, listId, emptyText }: { items: Item[]; c
   // Kept in this tab, as on the content lists.
   const [search, setSearch] = useStoredState(`cms:overview:${listId}-search`, "", "session");
   const needle = search.trim().toLowerCase();
+  const [areFiltersOpen, setAreFiltersOpen] = useState(false);
+  const typePicker = <Dropdown label="Type" value={activeType} options={[{ value: "", label: "All Types" }, ...types.map((collection) => ({ value: collection.name, label: collection.title }))]} onChange={setType} className={`${FILTER} max-lg:w-full ${activeType ? "text-black" : "text-neutral-600"}`} />;
   return (
     <section className="animate-enter mb-4">
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-4 hidden flex-wrap items-center gap-2 lg:flex">
         <SearchBox value={search} onChange={setSearch} placeholder="Search" />
-        <Dropdown label="Type" value={activeType} options={[{ value: "", label: "All Types" }, ...types.map((collection) => ({ value: collection.name, label: collection.title }))]} onChange={setType} className={`${FILTER} ${activeType ? "text-black" : "text-neutral-600"}`} />
+        {typePicker}
+      </div>
+      {/* Phone and tablet (as the CRM): search and the filter icon in one line; a tap on the icon shows the Type filter. */}
+      <div className="relative z-10 mb-4 lg:hidden">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <SearchBox value={search} onChange={setSearch} placeholder="Search" />
+          </div>
+          <FiltersButton isOpen={areFiltersOpen} count={activeType ? 1 : 0} onToggle={() => setAreFiltersOpen((open) => !open)} />
+        </div>
+        {areFiltersOpen && <div className="animate-enter mt-2">{typePicker}</div>}
       </div>
       <DataTable
         rows={items.filter((item) => (!activeType || item.collection.name === activeType) && (!needle || `${item.title} ${item.key}`.toLowerCase().includes(needle)))}
@@ -66,17 +100,8 @@ function ItemTable({ items, collections, listId, emptyText }: { items: Item[]; c
         pageSize={Infinity}
         minWidth={560}
         emptyText={needle || activeType ? "Nothing matches" : emptyText}
-        mobileCard={(item) => (
-          <span className="flex items-center justify-between gap-3">
-            <span className="min-w-0">
-              <span className="block truncate text-sm font-medium">{item.title}</span>
-              <span className="block truncate text-xs text-neutral-500">
-                {item.collection.title} · {formatWhen(item.updated_at)}
-              </span>
-            </span>
-            <StatusPill status={item.status} />
-          </span>
-        )}
+        mobileCard={itemCard}
+        phoneDetails={itemDetails}
       />
     </section>
   );
@@ -99,6 +124,53 @@ function ListPage({ list, items, collections }: { list: (typeof LISTS)[number]; 
   );
 }
 
+/**
+ * Phone and tablet (as the CRM's overview): what needs attention first: two numbers (each opens its list), the latest
+ * changes as the one phone list, then every content type as a small icon tile (the same icons as the menu).
+ */
+function PhoneOverview({ collections, items }: { collections: CollectionInfo[]; items?: Item[] }) {
+  const waiting = items ? rowsOf("waiting", items) : [];
+  const recent = items ? rowsOf("recent", items) : [];
+  const numbers = [
+    { id: "waiting", label: "Waiting To Publish", count: waiting.length },
+    { id: "recent", label: "Recent Changes", count: recent.length },
+  ];
+  return (
+    <div className="space-y-5 lg:hidden">
+      <div className="grid grid-cols-2 gap-3">
+        {numbers.map((number, index) => (
+          <Link key={number.id} href={`/?list=${number.id}`} className="animate-enter lift panel block p-4" style={enterDelay(index)}>
+            <span className="block text-[11px] font-semibold tracking-widest text-neutral-500 uppercase">{number.label}</span>
+            <span className="mt-1 block text-2xl font-semibold">{items ? number.count : "–"}</span>
+          </Link>
+        ))}
+      </div>
+      <section>
+        <h2 className="mb-2 px-1 text-sm font-semibold">Recent Changes</h2>
+        {items ? (
+          <DataTable rows={recent.slice(0, PHONE_RECENT_COUNT)} columns={COLUMNS} rowKey={(item) => `${item.collection.name}-${item.key}`} pageSize={Infinity} emptyText="Nothing changed yet" mobileCard={itemCard} phoneDetails={itemDetails} />
+        ) : (
+          <LoadingState />
+        )}
+      </section>
+      <section>
+        <h2 className="mb-2 px-1 text-sm font-semibold">Content</h2>
+        <div className="grid grid-cols-2 gap-2">
+          {collections.map((collection, index) => {
+            const Icon = iconOf(collection.name);
+            return (
+              <Link key={collection.name} href={collectionHref(collection)} className="animate-enter lift panel flex items-center gap-2.5 px-3 py-3" style={enterDelay(index)}>
+                <Icon className="size-4 shrink-0" strokeWidth={1.75} />
+                <span className="min-w-0 truncate text-sm font-medium">{shortTitleOf(collection)}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 /** The start page: every content type the backend offers, then the two lists as cards (each opens its own page). */
 export function OverviewScreen() {
   const { user } = useSession();
@@ -112,12 +184,13 @@ export function OverviewScreen() {
   return (
     <>
       <PageHeader title={user ? `Hello, ${user.full_name.split(" ")[0]}` : "Website Content"} subtitle="Edit a draft, preview it, then publish." />
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <PhoneOverview collections={collections} items={items} />
+      <div className="mb-6 grid grid-cols-1 gap-3 max-lg:hidden sm:grid-cols-2 xl:grid-cols-3">
         {collections.map((collection, index) => (
           <TitleCard key={collection.name} href={collectionHref(collection)} title={collection.title} index={index + 1} />
         ))}
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 max-lg:hidden sm:grid-cols-2 xl:grid-cols-3">
         {LISTS.map((list, index) => (
           <TitleCard key={list.id} href={`/?list=${list.id}`} title={list.title} index={index} />
         ))}

@@ -254,7 +254,8 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
       )}
 
       {isHome && (
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap gap-2 max-lg:grid max-lg:grid-cols-2 max-lg:*:w-full max-lg:[&>div]:col-span-2 max-lg:[&>*:last-child:nth-child(odd)]:col-span-2">
+        {/* Phone / tablet: an even 2-column grid (the buttons wrapped unevenly); an opened form takes the full row. */}
         <Button variant="secondary" onClick={() => setShowVersions((open) => !open)} disabled={isNew}>
           Versions
         </Button>

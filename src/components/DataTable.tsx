@@ -1,7 +1,8 @@
 "use client";
 
 import { Fragment, type ReactNode } from "react";
-import { Search, SearchX } from "lucide-react";
+import { ArrowRight, Pencil, Search, SearchX } from "lucide-react";
+import { AccordionRow, PhoneAction, type PhoneDetailsContent, useOpenRow } from "@/components/PhoneAccordion";
 import { CAPS_LABEL } from "@/components/ui";
 import { PAGE_SIZE, Pagination, usePaging } from "@/components/Pagination";
 
@@ -35,6 +36,16 @@ interface DataTableProps<Row> {
   rememberPageAs?: string;
   /** Extra content opened under the active row (e.g. a buyer's deals), across the full width. */
   expanded?: (row: Row) => ReactNode;
+  /**
+   * Phone and tablet (as the CRM, 23 Dec): the one way every list opens there: a tap opens these facts and actions under
+   * the row (PhoneAccordion), a second tap closes it; onRowClick then belongs to an action (e.g. Edit).
+   */
+  phoneDetails?: (row: Row) => PhoneDetailsContent;
+  /**
+   * The simple form of phoneDetails: the opened row lists the other columns (label and value), and the Action line has
+   * one button with this name ("Edit …" a pencil, else an arrow) that does what a row click does on a laptop.
+   */
+  phoneOpenLabel?: string;
 }
 
 /**
@@ -57,7 +68,17 @@ export const TABLE_TD = "px-4 py-3.5 align-middle";
 export const TABLE_BODY = "divide-y divide-dashed divide-neutral-200";
 
 /** The list layout every records screen shares: fixed columns, a main line and a grey line per cell. */
-export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", mobileCard, cardHasButtons = false, pageSize = PAGE_SIZE, rememberPageAs, expanded }: DataTableProps<Row>) {
+export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, minWidth = 720, emptyText = "Nothing here", mobileCard, cardHasButtons = false, pageSize = PAGE_SIZE, rememberPageAs, expanded, phoneDetails: customDetails, phoneOpenLabel }: DataTableProps<Row>) {
+  const openRow = useOpenRow();
+  const phoneDetails =
+    customDetails ??
+    (phoneOpenLabel === undefined
+      ? undefined
+      : (row: Row): PhoneDetailsContent => ({
+          // The first column is the row's own name (the card shows it); a column with no heading holds buttons.
+          facts: columns.slice(1).filter((column) => column.label).map((column) => [column.label, column.cell(row)]),
+          actions: onRowClick && <PhoneAction icon={phoneOpenLabel.startsWith("Edit") ? Pencil : ArrowRight} label={phoneOpenLabel} onClick={() => onRowClick(row)} />,
+        }));
   const paging = usePaging(rows, pageSize, rememberPageAs);
   if (rows.length === 0) {
     return (
@@ -134,7 +155,9 @@ export function DataTable<Row>({ rows, columns, rowKey, onRowClick, activeKey, m
         {paging.pageItems.map((row) => (
           <li key={rowKey(row)}>
             {/* A row that opens something is a button; one with its own buttons inside (e.g. Stock's Edit) is a plain box. */}
-            {onRowClick && !cardHasButtons ? (
+            {phoneDetails ? (
+              <AccordionRow isOpen={openRow.openKey === rowKey(row)} onToggle={() => openRow.toggle(rowKey(row))} summary={mobileCard(row)} details={phoneDetails(row)} />
+            ) : onRowClick && !cardHasButtons ? (
               <button type="button" onClick={() => onRowClick(row)} className={`press block w-full rounded-2xl px-3 py-3 text-left transition-colors hover-white ${activeKey === rowKey(row) ? "bg-white" : ""}`}>
                 {mobileCard(row)}
               </button>

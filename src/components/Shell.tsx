@@ -4,8 +4,8 @@ import {
   Award, BadgeCheck, Building2, CircleHelp, Clapperboard, FileText, Image as ImageIcon, LayoutDashboard, LayoutGrid, LogOut, MessageSquareQuote, Package, Settings, Factory, Trash2, Users, X, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { ROLE_LABEL, canRestore } from "@/config/roles";
 import { collectionHref, useCollections } from "@/lib/api/cms";
@@ -24,6 +24,9 @@ const ICONS: Record<string, LucideIcon> = {
 };
 /** Shorter names in the sidebar, so each fits on one line. */
 const NAV_LABELS: Record<string, string> = { tour_chapters: "Factory Tour" };
+/** A content type's icon and short name, as in the menu (the phone overview's tiles use them too). */
+export const iconOf = (name: string) => ICONS[name] ?? FileText;
+export const shortTitleOf = (collection: { name: string; title: string }) => NAV_LABELS[collection.name] ?? collection.title;
 
 // No grow on hover inside the scrolling sidebar (it was clipped and jumped); only the colours fade (usability review, 18 Dec).
 const LINK = "flex shrink-0 items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors duration-200 md:rounded-xl md:py-2";
@@ -38,6 +41,24 @@ function NavLink({ href, label, icon: Icon, isActive, showLabel = false, onPick 
 }
 
 const SECTION = "px-4 pt-4 pb-1 text-[11px] font-semibold tracking-widest text-neutral-400 uppercase";
+
+/** The overview's two lists, by their address (/?list=…), as OverviewScreen names them. */
+const OVERVIEW_LISTS: Record<string, string> = { waiting: "Waiting To Publish", recent: "Recent Changes" };
+
+/** Phone: the page's name beside the logo; on a list page it stands in for the page's big title (globals.css). */
+function PhoneTitle({ title, isPageNamed }: { title: string; isPageNamed: boolean }) {
+  return (
+    <span data-page-named={isPageNamed && title ? "" : undefined} className={`min-w-0 flex-1 line-clamp-2 leading-tight font-semibold tracking-tight md:hidden ${title.length > 12 ? "text-base" : "text-lg"}`}>
+      {title}
+    </span>
+  );
+}
+
+function OverviewListTitle({ title, isPageNamed, isOverview }: { title: string; isPageNamed: boolean; isOverview: boolean }) {
+  const list = useSearchParams().get("list") ?? "";
+  const listTitle = isOverview ? OVERVIEW_LISTS[list] : undefined;
+  return <PhoneTitle title={listTitle ?? title} isPageNamed={isPageNamed} />;
+}
 
 /** The menu: Overview, every content type the backend sends (in its order), and the media library. */
 export function Sidebar() {
@@ -101,9 +122,10 @@ export function Sidebar() {
       <button onClick={() => setMenuOpen((open) => !open)} aria-expanded={isMenuOpen} aria-label={isMenuOpen ? "Close the menu" : "Open the menu"} className="press shrink-0 rounded-full md:hidden">
         <BrandMark size={32} />
       </button>
-      <span data-page-named={isListPage && currentTitle ? "" : undefined} className={`min-w-0 flex-1 line-clamp-2 leading-tight font-semibold tracking-tight md:hidden ${currentTitle.length > 12 ? "text-base" : "text-lg"}`}>
-        {currentTitle}
-      </span>
+      {/* The overview's lists (/?list=…) are named after the list; the address is read inside Suspense (a build needs it). */}
+      <Suspense fallback={<PhoneTitle title={currentTitle} isPageNamed={isListPage} />}>
+        <OverviewListTitle title={currentTitle} isPageNamed={isListPage} isOverview={pathname === "/"} />
+      </Suspense>
       {/* Phone: the menu slides in from the left, with the person and Log out at the bottom (as in the CRM). Drawn on
           the page body: inside the glass bar (backdrop-filter) a fixed panel would be trapped in the bar. */}
       {isMenuOpen &&

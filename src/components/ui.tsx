@@ -32,7 +32,8 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
       {(subtitle || children) && (
         // Above the content below, so a menu opened from the header isn't hidden behind it.
         <header className="animate-enter relative z-20 mb-4 flex flex-wrap items-center justify-between gap-4">
-          <div>{subtitle && <p className="text-sm text-neutral-500">{subtitle}</p>}</div>
+          {/* As the CRM: no subtitle on a phone or tablet (the bar beside the logo names the page). */}
+          <div className="max-lg:hidden">{subtitle && <p className="text-sm text-neutral-500">{subtitle}</p>}</div>
           {children}
         </header>
       )}
