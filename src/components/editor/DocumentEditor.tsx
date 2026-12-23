@@ -162,8 +162,11 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
     busy(async () => {
       if (isChanged && !(await save())) return;
       const token = await startPreview(collection, docKey, lang);
-      if (token?.url) window.open(token.url, "_blank", "noopener");
-      else if (token) showToast(`The website address isn't set on the backend yet, so there's no page to preview${token.path ? ` (it would open ${token.path})` : ""}`);
+      // One message only (team, 23 Dec): "Preview ready" when the page opens, else why there is no page.
+      if (token?.url) {
+        window.open(token.url, "_blank", "noopener");
+        showToast("Preview ready");
+      } else if (token) showToast(`The website address isn't set on the backend yet, so there's no page to preview${token.path ? ` (it would open ${token.path})` : ""}`);
     });
   const discard = () =>
     busy(async () => {
@@ -314,8 +317,8 @@ export function DocumentEditor({ collection, docKey }: { collection: string; doc
   return (
     <>
       <header className="animate-enter mb-4 flex flex-wrap items-end justify-between gap-3">
-        {/* Phone and tablet (team, 23 Dec): the arrow and the state on one line, no extra space. */}
-        <div className="max-lg:flex max-lg:items-center max-lg:gap-3">
+        {/* Phone and tablet (team, 23 Dec): the arrow on the left and the state on the right of one line, no extra space. */}
+        <div className="max-lg:flex max-lg:w-full max-lg:items-center max-lg:justify-between max-lg:gap-3">
           {backHref && (
             // Phone and tablet (team, 23 Dec): just the arrow; the name beside the logo already says where it goes.
             <Link href={backHref} aria-label={`Back to ${backLabel}`} className="group mb-3 inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-black max-lg:mb-0">

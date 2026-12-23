@@ -41,7 +41,8 @@ const docPath = (collection: string, key: string) => ({ params: { path: { collec
 export async function runAction<T>(call: () => Promise<T>, success: string, refresh: string[]): Promise<T | undefined> {
   try {
     const result = await call();
-    showToast(success);
+    // An empty message: the caller says itself how it went (e.g. Preview, which may have no page to open).
+    if (success) showToast(success);
     revalidate(...refresh);
     return result;
   } catch (error) {
@@ -161,7 +162,7 @@ export function restoreVersion(collection: string, key: string, number: number) 
  * for a document not saved yet. `url` is null until the website address is set on the backend.
  */
 export function startPreview(collection: string, key: string, locale: "en" | "ar") {
-  return runAction(async () => unwrap(await api.POST("/v1/cms/preview-token", { body: { collection, key, locale } })), "Preview ready", []);
+  return runAction(async () => unwrap(await api.POST("/v1/cms/preview-token", { body: { collection, key, locale } })), "", []);
 }
 
 // ---------- Delete (always soft) and restore: 4 Dec ----------
