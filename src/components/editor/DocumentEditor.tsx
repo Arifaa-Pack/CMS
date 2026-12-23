@@ -314,8 +314,9 @@ export function DocumentEditor({ collection, docKey }: { collection: string; doc
       <header className="animate-enter mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           {backHref && (
-            <Link href={backHref} className="group mb-3 inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-black">
-              <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-1" /> {backLabel}
+            // Phone and tablet (team, 23 Dec): just the arrow; the name beside the logo already says where it goes.
+            <Link href={backHref} aria-label={`Back to ${backLabel}`} className="group mb-3 inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-black">
+              <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-1 max-lg:size-5" /> <span className="max-lg:hidden">{backLabel}</span>
             </Link>
           )}
           <PageTitle>{title}</PageTitle>

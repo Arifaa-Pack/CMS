@@ -114,8 +114,9 @@ function ListPage({ list, items, collections }: { list: (typeof LISTS)[number]; 
   return (
     <>
       <header className="animate-enter mb-4">
-        <Link href="/" className="group mb-3 inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-black">
-          <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-1" /> Overview
+        {/* Phone and tablet (team, 23 Dec): just the arrow. */}
+        <Link href="/" aria-label="Back to Overview" className="group mb-3 inline-flex items-center gap-1.5 text-sm text-neutral-500 hover:text-black">
+          <ArrowLeft className="size-4 transition-transform group-hover:-translate-x-1 max-lg:size-5" /> <span className="max-lg:hidden">Overview</span>
         </Link>
         <PageTitle>{list.title}</PageTitle>
       </header>
