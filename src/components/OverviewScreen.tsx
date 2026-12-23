@@ -35,7 +35,7 @@ const PHONE_RECENT_COUNT = 5;
 /** Phone and tablet (as the CRM): an item's name and type; opened, its state, when it changed and Edit. */
 const itemCard = (item: Item) => (
   <>
-    <span className="block truncate text-sm font-semibold">{item.title}</span>
+    <span className="block truncate text-sm font-semibold max-lg:line-clamp-2 max-lg:whitespace-normal max-lg:wrap-break-word">{item.title}</span>
     <span className="mt-0.5 block truncate text-xs text-neutral-600">{item.collection.title}</span>
   </>
 );

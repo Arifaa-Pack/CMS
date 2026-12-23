@@ -20,6 +20,7 @@ import { useSession } from "@/store/session";
 import { MAIN_PART, PartCards, PartForm, openPartOf, partQuery, partsOf } from "@/components/editor/EditorParts";
 import { TextInput } from "@/components/forms";
 import { SeoPreview } from "@/components/editor/SeoPreview";
+import { ScheduleButton, ScheduledNote } from "@/components/editor/SchedulePublish";
 
 const LANGUAGES = [
   { id: "en", label: "English" },
@@ -199,6 +200,7 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
   const website = useWebsite();
   const host = website.url?.replace(/^https?:\/\//, "") ?? "";
   const seoText = (field: string) => String((data[lang]?.seo as Record<string, unknown> | undefined)?.[field] || (english.seo as Record<string, unknown> | undefined)?.[field] || "");
+  const canPublish = !isBusy && missing.length === 0 && problems.length === 0 && (isChanged || Boolean(doc?.draft));
   const cancel = () => (isChanged ? leaveWarning.ask(pathname) : back());
 
   return (
@@ -214,10 +216,12 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
             <span className={`flex-1 ${part ? "max-md:hidden" : ""}`} />
             {isChanged && <span className="hidden text-xs font-medium text-neutral-500 md:inline">Unsaved Changes</span>}
             <div className={`items-center gap-2 md:flex ${part ? "flex min-w-0 flex-1 md:flex-none" : "hidden"}`}>{extras}</div>
-            <Button className="max-md:px-4" disabled={isBusy || missing.length > 0 || problems.length > 0 || (!isChanged && !doc?.draft)} onClick={() => void publish()}>
+            <ScheduleButton collection={collection} docKey={docKey} note={note} disabled={!canPublish} beforeSchedule={async () => !isChanged || Boolean(await busy(save))} onScheduled={() => setNote("")} />
+            <Button className="max-md:px-4" disabled={!canPublish} onClick={() => void publish()}>
               Publish
             </Button>
           </div>
+          <ScheduledNote collection={collection} docKey={docKey} />
           {missing.length > 0 && <p className="mb-3 px-1 text-sm font-medium">Fill in before publishing: {missing.join(", ")}</p>}
           {problems.length > 0 && <p className="mb-3 px-1 text-sm font-medium">Fix the format: {problems.join(", ")}</p>}
         </>

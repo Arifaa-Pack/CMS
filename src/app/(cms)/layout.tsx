@@ -1,3 +1,5 @@
+import { CommandPalette } from "@/components/CommandPalette";
+import { ScheduledPublisher } from "@/components/editor/SchedulePublish";
 import { GlassBackdrop } from "@/components/GlassBackdrop";
 import { NavigationSpinner } from "@/components/PageSpinner";
 import { Sidebar, TopBar } from "@/components/Shell";
@@ -17,6 +19,8 @@ export default function CmsLayout({ children }: { children: React.ReactNode }) {
             <main className="px-1 pb-10 md:px-4">{children}</main>
           </div>
         </div>
+        <CommandPalette />
+        <ScheduledPublisher />
       </CmsOnly>
       {/* Reads the URL, so it waits inside Suspense (item pages are made at runtime). */}
       <Suspense fallback={null}>

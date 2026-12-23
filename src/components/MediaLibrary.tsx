@@ -56,7 +56,7 @@ function MediaCard({ item, index, onDeleted }: { item: MediaItem; index: number;
       <div className="flex items-start gap-3">
         <MediaThumb item={item} size="size-20" />
         <div className="min-w-0 text-xs text-neutral-500">
-          <p className="truncate text-sm font-medium text-black" title={item.filename}>
+          <p className="truncate text-sm font-medium text-black max-lg:line-clamp-2 max-lg:whitespace-normal max-lg:wrap-break-word" title={item.filename}>
             {item.filename}
           </p>
           <p>{typeLabel(item.content_type)}</p>
@@ -221,7 +221,7 @@ export function MediaLibrary() {
           <ul className="divide-y divide-dashed divide-neutral-200">
             {recentlyDeleted.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                <span className="min-w-0 truncate">{item.filename}</span>
+                <span className="min-w-0 truncate max-lg:line-clamp-2 max-lg:whitespace-normal max-lg:wrap-break-word">{item.filename}</span>
                 {canRestore(role) && (
                   <Button variant="secondary" onClick={() => restore(item)}>
                     Restore

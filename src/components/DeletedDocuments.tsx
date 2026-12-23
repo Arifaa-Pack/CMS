@@ -124,7 +124,7 @@ export function DeletedDocuments() {
         // Phone and tablet (as the CRM): the name and its type; opened, who deleted it, when and why, Restore and Details.
         mobileCard={(item) => (
           <>
-            <span className="block truncate text-sm font-semibold">{item.key}</span>
+            <span className="block truncate text-sm font-semibold max-lg:line-clamp-2 max-lg:whitespace-normal max-lg:wrap-break-word">{item.key}</span>
             <span className="mt-0.5 block truncate text-xs text-neutral-600">{typeTitle(item.collection)}</span>
           </>
         )}

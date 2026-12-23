@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Award, BadgeCheck, Building2, CircleHelp, Clapperboard, FileText, Image as ImageIcon, LayoutDashboard, LayoutGrid, LogOut, MessageSquareQuote, Package, Settings, Factory, Trash2, Users, X, type LucideIcon,
+  Award, BadgeCheck, Building2, CircleHelp, Clapperboard, FileText, Image as ImageIcon, LayoutDashboard, LayoutGrid, LogOut, MessageSquareQuote, Package, Search, Settings, Factory, Trash2, Users, X, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -15,6 +15,7 @@ import { useDismiss } from "@/hooks/useDismiss";
 import { useSmoothScroll } from "@/hooks/useSmoothScroll";
 import { BrandMark } from "@/components/BrandMark";
 import { PAGE_TITLE_SLOT } from "@/components/PageTitle";
+import { openCommandPalette } from "@/components/search/paletteStore";
 import { initialsOf } from "@/components/ui";
 
 /** An icon per known content type; a new type from the backend gets a plain page icon. */
@@ -58,6 +59,23 @@ function OverviewListTitle({ title, isPageNamed, isOverview }: { title: string; 
   const list = useSearchParams().get("list") ?? "";
   const listTitle = isOverview ? OVERVIEW_LISTS[list] : undefined;
   return <PhoneTitle title={listTitle ?? title} isPageNamed={isPageNamed} />;
+}
+
+/** The global search (as in the CRM): a round icon on a phone and tablet, "Global Search" on a laptop; Ctrl+K / ⌘K opens it too. */
+function GlobalSearchButton({ className }: { className: string }) {
+  return (
+    <button
+      onClick={openCommandPalette}
+      aria-label="Global search: pages, content, fields and media"
+      title="Search pages, content, fields and media (Ctrl+K)"
+      className={`group press glass h-11 shrink-0 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 text-sm shadow-sm hover-white max-lg:size-11 max-lg:justify-center max-lg:p-0 lg:w-72 ${className}`}
+    >
+      <span className="grid size-8 place-items-center rounded-full bg-black text-white transition-transform duration-500 group-hover:rotate-90">
+        <Search className="size-3.5" />
+      </span>
+      <span className="min-w-0 flex-1 truncate text-left font-semibold tracking-wide text-neutral-600 group-hover:text-black max-lg:hidden">Global Search</span>
+    </button>
+  );
 }
 
 /** The menu: Overview, every content type the backend sends (in its order), and the media library. */
@@ -126,6 +144,7 @@ export function Sidebar() {
       <Suspense fallback={<PhoneTitle title={currentTitle} isPageNamed={isListPage} />}>
         <OverviewListTitle title={currentTitle} isPageNamed={isListPage} isOverview={pathname === "/"} />
       </Suspense>
+      <GlobalSearchButton className="flex md:hidden" />
       {/* Phone: the menu slides in from the left, with the person and Log out at the bottom (as in the CRM). Drawn on
           the page body: inside the glass bar (backdrop-filter) a fixed panel would be trapped in the bar. */}
       {isMenuOpen &&
@@ -166,7 +185,10 @@ export function TopBar() {
   return (
     <header id="top-bar" className="flex items-center justify-between gap-2 px-1 pt-1 pb-4 md:px-4 md:pb-5">
       <div id={PAGE_TITLE_SLOT} className="max-w-[70%] min-w-0 shrink-0" />
-      {isDemo && <span className="shrink-0 whitespace-nowrap text-xs font-medium max-lg:hidden">Sample Content</span>}
+      <span className="hidden items-center gap-4 md:flex">
+        {isDemo && <span className="shrink-0 whitespace-nowrap text-xs font-medium max-lg:hidden">Sample Content</span>}
+        <GlobalSearchButton className="flex" />
+      </span>
     </header>
   );
 }

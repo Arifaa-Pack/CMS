@@ -208,7 +208,7 @@ export function CollectionScreen({ collection }: { collection: string }) {
         // Phone and tablet (as the CRM): the name and its state; a tap opens when it changed and the Edit button.
         mobileCard={(document) => (
           <>
-            <span className="block truncate text-sm font-semibold">{document.title}</span>
+            <span className="block truncate text-sm font-semibold max-lg:line-clamp-2 max-lg:whitespace-normal max-lg:wrap-break-word">{document.title}</span>
             <span className="mt-0.5 block"><StatusPill status={document.status} /></span>
           </>
         )}
