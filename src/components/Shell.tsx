@@ -1,15 +1,17 @@
 "use client";
 
 import {
-  Award, BadgeCheck, Building2, CircleHelp, Clapperboard, FileText, Image as ImageIcon, LayoutDashboard, LayoutGrid, LogOut, MessageSquareQuote, Package, Settings, Factory, Trash2, Users, type LucideIcon,
+  Award, BadgeCheck, Building2, CircleHelp, Clapperboard, FileText, Image as ImageIcon, LayoutDashboard, LayoutGrid, LogOut, MessageSquareQuote, Package, Settings, Factory, Trash2, Users, X, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { ROLE_LABEL, canRestore } from "@/config/roles";
 import { collectionHref, useCollections } from "@/lib/api/cms";
 import { isDemoMode, subscribeDemoMode } from "@/lib/demo/demo-api";
 import { useSession } from "@/store/session";
+import { useDismiss } from "@/hooks/useDismiss";
 import { useSmoothScroll } from "@/hooks/useSmoothScroll";
 import { BrandMark } from "@/components/BrandMark";
 import { PAGE_TITLE_SLOT } from "@/components/PageTitle";
@@ -43,6 +45,9 @@ export function Sidebar() {
   const { data: collections } = useCollections();
   const { user, role, logOut } = useSession();
   const [isMenuOpen, setMenuOpen] = useState(false);
+  const menuPanel = useRef<HTMLDivElement>(null);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  useDismiss(menuPanel, isMenuOpen, closeMenu);
   const scroller = useRef<HTMLElement>(null);
   useSmoothScroll(scroller);
   const name = user?.full_name ?? "";
@@ -71,6 +76,20 @@ export function Sidebar() {
     </>
   );
 
+  /** The person (initials, name, role) and Log out: at the foot of the laptop sidebar and of the phone menu. */
+  const profile = (
+    <div className="flex shrink-0 items-center gap-2 border-t border-dashed border-neutral-200 pt-4">
+      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-black text-xs font-semibold text-white">{initialsOf(name) || "A"}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold">{name || " "}</span>
+        <span className="block text-xs text-neutral-500">{user ? ROLE_LABEL[role] : " "}</span>
+      </span>
+      <button onClick={() => void logOut()} aria-label="Log Out" title="Log Out" className="press grid size-9 shrink-0 place-items-center rounded-full text-neutral-500 hover-white hover:text-black">
+        <LogOut className="size-4" />
+      </button>
+    </div>
+  );
+
   return (
     <aside className="panel relative z-50 flex items-center justify-between gap-3 px-3 py-2.5 md:sticky md:top-4 md:h-[calc(100vh-2rem)] md:w-60 md:shrink-0 md:flex-col md:items-stretch md:justify-start md:p-4 md:pt-6">
       <Link href="/" className="group hidden shrink-0 items-center gap-3 md:flex md:items-end md:border-b md:border-neutral-200 md:px-3 md:pb-5">
@@ -85,11 +104,27 @@ export function Sidebar() {
       <span data-page-named={isListPage && currentTitle ? "" : undefined} className={`min-w-0 flex-1 line-clamp-2 leading-tight font-semibold tracking-tight md:hidden ${currentTitle.length > 12 ? "text-base" : "text-lg"}`}>
         {currentTitle}
       </span>
-      {isMenuOpen && (
-        <nav className="panel scroll-thin animate-enter bg-white! absolute inset-x-0 top-full mt-2 flex max-h-[75vh] flex-col gap-1 overflow-y-auto p-2 md:hidden">
-          {links(true, () => setMenuOpen(false))}
-        </nav>
-      )}
+      {/* Phone: the menu slides in from the left, with the person and Log out at the bottom (as in the CRM). Drawn on
+          the page body: inside the glass bar (backdrop-filter) a fixed panel would be trapped in the bar. */}
+      {isMenuOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-[60] bg-black/25 backdrop-blur-[2px] md:hidden">
+            <div ref={menuPanel} role="dialog" aria-label="Menu" className="animate-enter scroll-thin flex h-full w-72 max-w-[85vw] flex-col overflow-y-auto rounded-r-[2rem] bg-white p-4 pt-5 shadow-2xl">
+              <div className="mb-3 flex items-center justify-between border-b border-neutral-200 px-2 pb-4">
+                <span className="flex items-center gap-2.5">
+                  <BrandMark size={36} />
+                  <span className="text-xl leading-none font-bold tracking-tight">Arifaa</span>
+                </span>
+                <button type="button" onClick={closeMenu} aria-label="Close the menu" className="press grid size-9 place-items-center rounded-full hover:bg-neutral-100">
+                  <X className="size-4" />
+                </button>
+              </div>
+              <nav className="flex flex-col gap-1">{links(true, closeMenu)}</nav>
+              <div className="mt-auto pt-6">{profile}</div>
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {/* Laptop: the full menu down the side. On short screens the links scroll, so the person card (with Log out) stays in view. */}
       <nav ref={scroller} className="sidebar-scroll hidden min-w-0 flex-1 md:-mx-1 md:mt-6 md:block md:min-h-0 md:overflow-y-auto md:px-1 md:py-3">
@@ -97,17 +132,8 @@ export function Sidebar() {
         <div className="flex flex-col gap-1">{links(false)}</div>
       </nav>
 
-      <div className="flex shrink-0 items-center gap-2 md:border-t md:border-dashed md:border-neutral-200 md:pt-4">
-        {/* Initials only on a laptop: on a phone the bar already has the mark and the menu. */}
-        <span className="hidden size-9 shrink-0 place-items-center rounded-full bg-black text-xs font-semibold text-white md:grid">{initialsOf(name) || "A"}</span>
-        <span className="hidden min-w-0 flex-1 md:block">
-          <span className="block truncate text-sm font-semibold">{name || " "}</span>
-          <span className="block text-xs text-neutral-500">{user ? ROLE_LABEL[role] : " "}</span>
-        </span>
-        <button onClick={() => void logOut()} aria-label="Log Out" title="Log Out" className="press grid size-9 shrink-0 place-items-center rounded-full text-neutral-500 hover-white hover:text-black">
-          <LogOut className="size-4" />
-        </button>
-      </div>
+      {/* Laptop: the person card at the bottom of the side menu. On a phone it is in the menu instead. */}
+      <div className="hidden shrink-0 md:block">{profile}</div>
     </aside>
   );
 }
