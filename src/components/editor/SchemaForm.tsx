@@ -10,7 +10,7 @@ import { DatePicker } from "@/components/DatePicker";
 import { LinkInput, ReferenceList, ReferenceSelect } from "@/components/editor/ReferencePicker";
 import { formatError, formatRuleOf, humanize, isAdvanced, labelOf, referenceOf } from "@/components/editor/fieldRules";
 import { titleCase } from "@/lib/format";
-import { Button } from "@/components/ui";
+import { Button, ICON_BUTTON } from "@/components/ui";
 
 /**
  * Draws an edit form from a content type's JSON Schema (GET /v1/cms/collections), so a new field or type on the
@@ -330,16 +330,16 @@ function List({ name, title, schema, value, english, ctx, onChange }: { name: st
           or files (team, 24 Dec: product photos). */}
       {!isPrimitive && !isMedia(itemSchema) && (
         <>
-      <button type="button" disabled={index === 0} onClick={() => move(index, index - 1)} aria-label="Move up" className="press grid size-8 place-items-center rounded-full hover-white disabled:opacity-30">
-        <ArrowUp className="size-3.5" />
+      <button type="button" disabled={index === 0} onClick={() => move(index, index - 1)} aria-label="Move up" className={ICON_BUTTON}>
+        <ArrowUp className="size-4" />
       </button>
-      <button type="button" disabled={index === count - 1} onClick={() => move(index, index + 1)} aria-label="Move down" className="press grid size-8 place-items-center rounded-full hover-white disabled:opacity-30">
-        <ArrowDown className="size-3.5" />
+      <button type="button" disabled={index === count - 1} onClick={() => move(index, index + 1)} aria-label="Move down" className={ICON_BUTTON}>
+        <ArrowDown className="size-4" />
       </button>
         </>
       )}
-      <button type="button" onClick={() => onChange(items.filter((_, i) => i !== index))} aria-label="Remove" className="press grid size-8 place-items-center rounded-full hover-white">
-        <Trash2 className="size-3.5" />
+      <button type="button" onClick={() => onChange(items.filter((_, i) => i !== index))} aria-label="Remove" className={ICON_BUTTON}>
+        <Trash2 className="size-4" />
       </button>
     </>
   );

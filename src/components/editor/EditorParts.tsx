@@ -3,7 +3,7 @@
 import { ArrowRight, Trash2 } from "lucide-react";
 import { type PointerEvent, type ReactNode, useRef, useState } from "react";
 import { FormCard } from "@/components/forms";
-import { Button, CAPS_LABEL, SegmentedControl, enterDelay } from "@/components/ui";
+import { Button, CAPS_LABEL, enterDelay, ICON_BUTTON, SegmentedControl } from "@/components/ui";
 import { Fields, type JsonSchema, type Lang, isMedia, resolve, typeOf } from "@/components/editor/SchemaForm";
 import { isAdvanced, labelOf } from "@/components/editor/fieldRules";
 import { canRestore } from "@/config/roles";
@@ -195,8 +195,8 @@ export function PartForm({ part, item, root, collection, lang, onLang, data, eng
               </button>
               {!followsEnglish && (
                 <>
-                  <button type="button" onClick={() => onListChange((list) => list.filter((_, i) => i !== index))} aria-label="Remove" className="press grid size-8 place-items-center rounded-full hover-white">
-                    <Trash2 className="size-3.5" />
+                  <button type="button" onClick={() => onListChange((list) => list.filter((_, i) => i !== index))} aria-label="Remove" className={ICON_BUTTON}>
+                    <Trash2 className="size-4" />
                   </button>
                 </>
               )}

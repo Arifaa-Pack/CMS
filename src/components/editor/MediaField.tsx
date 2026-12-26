@@ -4,7 +4,7 @@ import { FileText, X } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { MEDIA_ACCEPT, type MediaItem, type MediaKind, uploadMedia, useMedia } from "@/lib/api/cms";
 import { FIELD_LABEL, INPUT } from "@/components/forms";
-import { Button, CAPS_LABEL } from "@/components/ui";
+import { Button, CAPS_LABEL, ICON_BUTTON } from "@/components/ui";
 import { Dropdown } from "@/components/Dropdown";
 
 import { InlineLoading } from "@/components/PageSpinner";
@@ -71,7 +71,7 @@ function Picker({ kind: fixedKind, onPick, onClose }: { kind: MediaKind | null; 
           <Button variant="secondary" onClick={() => fileInput.current?.click()}>
             Upload New
           </Button>
-          <button type="button" onClick={onClose} aria-label="Close" className="press grid size-8 place-items-center rounded-full hover-white">
+          <button type="button" onClick={onClose} aria-label="Close" className={ICON_BUTTON}>
             <X className="size-4" />
           </button>
         </div>
@@ -121,8 +121,8 @@ export function MediaField({ title, kind = null, showTitle = true, value, onChan
             Link
           </Button>
           {(value?.asset_id || value?.url) && (
-            <button type="button" onClick={() => (onChange(undefined), setLink(""))} aria-label="Remove" className="press grid size-8 place-items-center rounded-full hover-white">
-              <X className="size-3.5" />
+            <button type="button" onClick={() => (onChange(undefined), setLink(""))} aria-label="Remove" className={ICON_BUTTON}>
+              <X className="size-4" />
             </button>
           )}
           {actions}

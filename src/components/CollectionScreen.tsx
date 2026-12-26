@@ -129,7 +129,8 @@ export function CollectionScreen({ collection }: { collection: string }) {
     {
       label: "",
       cell: (document) => <input type="checkbox" checked={chosen.has(document.key)} onChange={() => toggle(document.key)} onClick={(event) => event.stopPropagation()} aria-label={`Select ${document.title}`} className="size-4 accent-black" />,
-      width: "6%",
+      // A fixed 3rem (its padding plus the box), not a share of the table: at 1024 px 6% left 9 px and cut the box (team, 26 Dec).
+      width: "3rem",
     },
     ...COLUMNS,
   ];

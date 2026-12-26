@@ -3,7 +3,7 @@
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { FIELD_LABEL, INPUT } from "@/components/forms";
-import { Button } from "@/components/ui";
+import { Button, ICON_BUTTON } from "@/components/ui";
 
 type Map = Record<string, unknown>;
 
@@ -79,8 +79,8 @@ export function MapField({ title, isWordLists, value, onChange }: { title: strin
               <input value={shown} aria-label={key} onChange={(event) => set(key, event.target.value)} className={`${INPUT} ${isColour ? "pr-11" : ""}`} />
               {isColour && <span aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-6 -translate-y-1/2 rounded-full border border-black/10 shadow-inner" style={{ background: shown.trim() }} />}
             </span>
-            <button type="button" onClick={() => remove(key)} aria-label={`Remove ${key}`} className="press grid size-8 place-items-center rounded-full hover-white">
-              <Trash2 className="size-3.5" />
+            <button type="button" onClick={() => remove(key)} aria-label={`Remove ${key}`} className={ICON_BUTTON}>
+              <Trash2 className="size-4" />
             </button>
           </div>
         );

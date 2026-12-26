@@ -181,7 +181,7 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
       <Button variant="secondary" disabled={isBusy} onClick={() => void preview()}>
         Preview
       </Button>
-      <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Note" aria-label="Publish note" maxLength={500} className="glass h-10 w-32 min-w-0 flex-1 rounded-full lg:w-44 px-4 text-sm shadow-sm outline-none placeholder:text-neutral-400 focus:bg-white md:flex-none" />
+      <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Note" aria-label="Publish note" maxLength={500} className="glass h-10 w-32 min-w-0 flex-1 rounded-full lg:w-44 px-4 text-sm shadow-sm outline-none placeholder:text-neutral-400 focus:bg-white lg:flex-none" />
     </>
   );
 
@@ -207,17 +207,17 @@ function EditorForm({ collection, docKey, schema, doc, isNew, isSingle }: { coll
     <>
       {isHome && (
         <>
-          {/* Phone: with the language switch, Preview and Note get a row of their own; without it (a section is open) they
+          {/* Phone and tablet (below 1024 px, team 26 Dec: the bar wrapped at 768 px): with the language switch, Preview and Note get a row of their own; without it (a section is open) they
               sit in the bar beside Publish, so the bar has no empty space (team, 23 Dec). */}
-          {!part && <div className="mb-2 flex items-center gap-2 md:hidden">{extras}</div>}
+          {!part && <div className="mb-2 flex items-center gap-2 lg:hidden">{extras}</div>}
           {/* Solid backdrop so the page never shows through while it scrolls underneath. */}
           <div className="animate-enter panel sticky top-2 z-20 mb-5 flex flex-wrap items-center gap-2 rounded-full! p-2">
             {!part && <SegmentedControl options={LANGUAGES} value={lang} onChange={setLang} label="Language" />}
-            <span className={`flex-1 ${part ? "max-md:hidden" : ""}`} />
-            {isChanged && <span className="hidden text-xs font-medium text-neutral-500 md:inline">Unsaved Changes</span>}
-            <div className={`items-center gap-2 md:flex ${part ? "flex min-w-0 flex-1 md:flex-none" : "hidden"}`}>{extras}</div>
+            <span className={`flex-1 ${part ? "max-lg:hidden" : ""}`} />
+            {isChanged && <span className="hidden text-xs font-medium text-neutral-500 lg:inline">Unsaved Changes</span>}
+            <div className={`items-center gap-2 lg:flex ${part ? "flex min-w-0 flex-1 lg:flex-none" : "hidden"}`}>{extras}</div>
             <ScheduleButton collection={collection} docKey={docKey} note={note} disabled={!canPublish} beforeSchedule={async () => !isChanged || Boolean(await busy(save))} onScheduled={() => setNote("")} />
-            <Button className="max-md:px-4" disabled={!canPublish} onClick={() => void publish()}>
+            <Button className="max-lg:px-4" disabled={!canPublish} onClick={() => void publish()}>
               Publish
             </Button>
           </div>

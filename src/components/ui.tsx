@@ -19,6 +19,9 @@ export function Button({ variant = "primary", className = "", ...props }: Button
   );
 }
 
+/** Icon-only buttons (remove, delete, move, close; team, 26 Dec): round, the same border and height as the secondary buttons beside them. */
+export const ICON_BUTTON = "press grid size-10 shrink-0 place-items-center rounded-full border border-neutral-300 bg-white/70 text-black backdrop-blur hover:border-black disabled:cursor-not-allowed disabled:opacity-30";
+
 /** Stagger index for the `animate-enter` utility. */
 export const enterDelay = (index: number) => ({ "--enter-index": index }) as CSSProperties;
 
